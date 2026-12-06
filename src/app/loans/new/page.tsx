@@ -10,7 +10,8 @@ import { customSelectStyles } from '@/components/ui/SelectStyles'
 import {
   STANDARD_MICRO_FINANCE_PRODUCTS,
   MicroFinanceProduct,
-  calculateProcessingFee
+  calculateProcessingFee,
+  calculateDiminishingEMI
 } from '@/lib/products'
 import { generateNextLoanId, getCustomerNextCycle } from '@/lib/idGenerator'
 
@@ -60,9 +61,11 @@ export default function LoanForm() {
 
   // Micro Finance Selected Config
   const [mfSelection, setMfSelection] = useState<MicroFinanceProduct>(STANDARD_MICRO_FINANCE_PRODUCTS[2]) // ₹15,000 / 25w / ₹750
+  const [mfCenterId, setMfCenterId] = useState('')
 
   // LAP & Monthly Interest Fields
   const [customAmount, setCustomAmount] = useState('')
+  const [lapAnnualInterest, setLapAnnualInterest] = useState('24.0')
   const [customInterest, setCustomInterest] = useState('2.0')
   const [customTenureMonths, setCustomTenureMonths] = useState('12')
   const [lapEmiDate, setLapEmiDate] = useState('5th')
@@ -75,6 +78,7 @@ export default function LoanForm() {
   // Field Evidence & Location (URL / Links only - file uploads disabled)
   const [gpsLocation, setGpsLocation] = useState('')
   const [gpsLoading, setGpsLoading] = useState(false)
+  const [clientPhotoUrl, setClientPhotoUrl] = useState('')
   const [disbursementPhotoUrl, setDisbursementPhotoUrl] = useState('')
   const [coApplicantPhotoUrl, setCoApplicantPhotoUrl] = useState('')
   const [propertyPhotoUrl, setPropertyPhotoUrl] = useState('')
@@ -97,14 +101,29 @@ export default function LoanForm() {
     }
   })
 
-  // Whenever customerId changes, calculate next cycle & loan ID
+  // Fetch Centers for Micro Finance loan selection
+  const { data: centers } = useQuery({
+    queryKey: ['centers'],
+    queryFn: async () => {
+      const { data } = await supabase.from('centers').select('*, branches(name)').order('name')
+      return data || []
+    }
+  })
+
+  // Whenever customerId or productType changes, calculate next cycle & product-specific loan ID
   useEffect(() => {
-    if (!customerId) return
     let active = true
+
+    if (!customerId) {
+      generateNextLoanId(1, productType).then(nextId => {
+        if (active) setCycleInfo({ cycleNumber: 1, nextLoanId: nextId })
+      })
+      return () => { active = false }
+    }
 
     getCustomerNextCycle(customerId).then(cycleNum => {
       if (!active) return
-      generateNextLoanId(cycleNum).then(nextId => {
+      generateNextLoanId(cycleNum, productType).then(nextId => {
         if (!active) return
         setCycleInfo({ cycleNumber: cycleNum, nextLoanId: nextId })
       })
@@ -113,7 +132,7 @@ export default function LoanForm() {
     return () => {
       active = false
     }
-  }, [customerId])
+  }, [customerId, productType])
 
 
   // Geolocation
@@ -155,7 +174,7 @@ export default function LoanForm() {
     productType === 'Micro Finance'
       ? mfSelection.ewi
       : productType === 'LAP'
-      ? Math.round((principalAmount / (parseInt(customTenureMonths) || 12)) + (principalAmount * (parseFloat(customInterest) / 100)))
+      ? calculateDiminishingEMI(principalAmount, parseFloat(lapAnnualInterest) || 0, parseInt(customTenureMonths) || 12)
       : monthlyRepaymentMode === 'Bullet'
       ? 0
       : Math.round(principalAmount * (parseFloat(customInterest) / 100))
@@ -188,12 +207,12 @@ export default function LoanForm() {
         }
       }
 
-      // 2. Co-Applicant Active Loan Validation (1 active loan per Co-Applicant UID)
-      if (productType === 'LAP' && coApplicantUid.trim()) {
+      // 2. Co-Applicant Active Loan Validation (1 active loan per Co-Applicant UID across all products)
+      if (coApplicantUid.trim()) {
         const { data: existingCoAppLoans } = await supabase
           .from('loans')
           .select('id, loan_id')
-          .eq('status', 'Active')
+          .in('status', ['Active', 'Pending Approval'])
           .eq('co_applicant_uid', coApplicantUid.trim())
           .limit(1)
 
@@ -202,6 +221,34 @@ export default function LoanForm() {
             `Co-Applicant UID "${coApplicantUid}" is already linked to active loan ${existingCoAppLoans[0].loan_id}. A co-applicant UID can be linked to only one active loan.`
           )
         }
+      }
+
+      // 2b. Nominee UID Active Loan Validation (1 active loan per Nominee UID)
+      if (selectedCustomerObj?.nominee_uid) {
+        const { data: nomineeCustomers } = await supabase
+          .from('customers')
+          .select('id')
+          .eq('nominee_uid', selectedCustomerObj.nominee_uid)
+
+        if (nomineeCustomers && nomineeCustomers.length > 0) {
+          const nomCustIds = nomineeCustomers.map((c: any) => c.id)
+          const { data: activeNomineeLoans } = await supabase
+            .from('loans')
+            .select('id, loan_id')
+            .in('customer_id', nomCustIds)
+            .in('status', ['Active', 'Pending Approval'])
+            .limit(1)
+
+          if (activeNomineeLoans && activeNomineeLoans.length > 0) {
+            throw new Error(
+              `Customer's Nominee UID (${selectedCustomerObj.nominee_uid}) already has active loan ${activeNomineeLoans[0].loan_id}. A nominee with an active loan cannot be accepted.`
+            )
+          }
+        }
+      }
+
+      if (productType === 'Micro Finance' && !mfCenterId) {
+        throw new Error('Please select a Center for Micro Finance loan.')
       }
 
       // 3. Duplicate Loan Prevention
@@ -224,22 +271,31 @@ export default function LoanForm() {
       const matchedProduct = dbProducts?.find(p => p.type === productType)
       const productId = matchedProduct?.id || null
 
+      // If Micro Finance center selected, sync center_id on customer as well for center collection sheets
+      if (productType === 'Micro Finance' && mfCenterId) {
+        await supabase.from('customers').update({ center_id: mfCenterId }).eq('id', customerId)
+      }
+
       const { data, error } = await supabase
         .from('loans')
         .insert({
           loan_id: cycleInfo.nextLoanId,
           customer_id: customerId,
           product_id: productId,
+          center_id: productType === 'Micro Finance' ? (mfCenterId || null) : null,
           cycle_number: cycleInfo.cycleNumber,
           principal_amount: principalAmount,
           tenure_weeks: tenureWeeks,
           emi_amount: emiAmount,
+          annual_interest_rate: productType === 'LAP' ? (parseFloat(lapAnnualInterest) || 24.0) : null,
+          interest_type: productType === 'LAP' ? 'Diminishing' : productType === 'Monthly Interest' ? 'Monthly' : 'Flat',
           first_emi_date: (productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet') ? null : (firstDate || null),
           processing_fee: processingFee,
           collection_day: productType === 'Micro Finance' ? collectionDay : null,
           gps_location: gpsLocation || null,
           co_applicant_uid: coApplicantUid.trim() || null,
-          co_applicant_photo_url: productType === 'LAP' ? (coApplicantPhotoUrl.trim() || null) : null,
+          client_photo_url: productType === 'Micro Finance' ? (clientPhotoUrl.trim() || null) : null,
+          co_applicant_photo_url: (productType === 'LAP' || productType === 'Micro Finance') ? (coApplicantPhotoUrl.trim() || null) : null,
           property_photo_url: productType === 'LAP' ? (propertyPhotoUrl.trim() || null) : null,
           disbursement_photo_url: disbursementPhotoUrl.trim() || null,
           status: 'Pending Approval' // Maker-Checker gate
@@ -403,6 +459,56 @@ export default function LoanForm() {
                   )
                 })}
               </div>
+
+              {/* Micro Finance Center Selection & 2 Photo Links (Client + Co-Applicant) */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Assigned Center (MF Loan Only) *
+                  </label>
+                  <Select
+                    value={centers?.map((c: any) => ({
+                      value: c.id,
+                      label: `${c.name} (${c.branches?.name || 'Branch'} • ${c.meeting_day || 'N/A'})`
+                    })).find((o: any) => o.value === mfCenterId) || null}
+                    options={centers?.map((c: any) => ({
+                      value: c.id,
+                      label: `${c.name} (${c.branches?.name || 'Branch'} • ${c.meeting_day || 'N/A'})`
+                    })) || []}
+                    onChange={(opt: any) => setMfCenterId(opt?.value || '')}
+                    placeholder="-- Select Center --"
+                    isClearable
+                    isSearchable
+                    styles={customSelectStyles}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    MF Client Photo Link / URL
+                  </label>
+                  <input
+                    type="url"
+                    value={clientPhotoUrl}
+                    onChange={e => setClientPhotoUrl(e.target.value)}
+                    placeholder="https://... (Client photo link)"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-600 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    MF Co-Applicant Photo Link / URL
+                  </label>
+                  <input
+                    type="url"
+                    value={coApplicantPhotoUrl}
+                    onChange={e => setCoApplicantPhotoUrl(e.target.value)}
+                    placeholder="https://... (Co-applicant photo link)"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-600 font-mono"
+                  />
+                </div>
+              </div>
             </div>
           )}
 
@@ -422,13 +528,16 @@ export default function LoanForm() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Interest Rate (% / month)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Yearly Interest Rate (% / year) <span className="text-[10px] text-indigo-600 font-mono">(Diminishing)</span>
+                </label>
                 <input
                   type="number"
                   step="0.1"
                   required
-                  value={customInterest}
-                  onChange={e => setCustomInterest(e.target.value)}
+                  value={lapAnnualInterest}
+                  onChange={e => setLapAnnualInterest(e.target.value)}
+                  placeholder="e.g. 24.0"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-600"
                 />
               </div>
@@ -469,7 +578,7 @@ export default function LoanForm() {
               </div>
 
               <div className="sm:col-span-2 md:col-span-4 text-xs text-slate-500 bg-amber-50 p-2.5 rounded border border-amber-200">
-                ⚠️ <strong>LAP Business Rules:</strong> Monthly collection only. Interest starts from disbursement date. Delay beyond 3 days incurs 2% interest on delayed days. Foreclosure charge: 2%. Processing fee: 2.5%.
+                ⚠️ <strong>LAP Business Rules (Diminishing Interest):</strong> Yearly interest rate entry calculated on diminishing reducing balance. Monthly collection only. Interest starts from disbursement date. Delay beyond 3 days incurs 2% interest on delayed days. Foreclosure charge: 2%. Processing fee: 2.5%.
               </div>
 
               {/* LAP Evidence: Co-Applicant & Property Photo Links (Uploads Disabled) */}

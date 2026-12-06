@@ -91,6 +91,70 @@ export function calculateForeclosureCharge(principalOutstanding: number): number
 }
 
 /**
+ * Calculates Diminishing (Reducing) Balance EMI for LAP using Yearly Interest Rate (%)
+ * Formula: EMI = P * r * (1 + r)^n / ((1 + r)^n - 1), where r = annualRate / 12 / 100
+ */
+export function calculateDiminishingEMI(
+  principal: number,
+  annualRatePercent: number,
+  tenureMonths: number
+): number {
+  if (!principal || principal <= 0 || !tenureMonths || tenureMonths <= 0) return 0
+  const monthlyRate = annualRatePercent / 12 / 100
+  if (monthlyRate <= 0) {
+    return Math.round(principal / tenureMonths)
+  }
+  const factor = Math.pow(1 + monthlyRate, tenureMonths)
+  const emi = (principal * monthlyRate * factor) / (factor - 1)
+  return Math.round(emi)
+}
+
+export interface DiminishingScheduleRow {
+  installment: number
+  emi: number
+  principalComponent: number
+  interestComponent: number
+  closingBalance: number
+}
+
+/**
+ * Generates month-by-month Diminishing Balance amortization schedule for LAP
+ */
+export function generateDiminishingSchedule(
+  principal: number,
+  annualRatePercent: number,
+  tenureMonths: number
+): DiminishingScheduleRow[] {
+  const rows: DiminishingScheduleRow[] = []
+  if (!principal || principal <= 0 || !tenureMonths || tenureMonths <= 0) return rows
+
+  const monthlyRate = annualRatePercent / 12 / 100
+  const emi = calculateDiminishingEMI(principal, annualRatePercent, tenureMonths)
+  let balance = principal
+
+  for (let i = 1; i <= tenureMonths; i++) {
+    const interestComponent = Math.round(balance * monthlyRate)
+    let principalComponent = emi - interestComponent
+    let actualEmi = emi
+
+    if (i === tenureMonths || principalComponent > balance) {
+      principalComponent = Math.max(0, Math.round(balance))
+      actualEmi = principalComponent + interestComponent
+    }
+
+    balance = Math.max(0, Math.round(balance - principalComponent))
+    rows.push({
+      installment: i,
+      emi: actualEmi,
+      principalComponent,
+      interestComponent,
+      closingBalance: balance
+    })
+  }
+  return rows
+}
+
+/**
  * Monthly Interest Loan Part Payment & Recalculation:
  * Ongoing monthly interest recalculates on remaining principal:
  * New Monthly Interest = Remaining Principal * (Monthly Rate / 100)

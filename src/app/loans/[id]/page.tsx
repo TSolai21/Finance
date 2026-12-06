@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { generateWeeklyInstallmentSchedule, generateMonthlyInstallmentSchedule, calculateLoanDemand } from '@/lib/installments'
 import { formatPreDemandMessage, getWhatsAppClickToChatUrl } from '@/lib/whatsapp'
-import { recalculateMonthlyInterest, calculateMonthlyLoanClosureAmount, calculateLAPDelayCharge } from '@/lib/products'
+import { recalculateMonthlyInterest, calculateMonthlyLoanClosureAmount, calculateLAPDelayCharge, generateDiminishingSchedule } from '@/lib/products'
 
 export default function LoanDetails() {
   const { id } = useParams()
@@ -83,13 +83,21 @@ export default function LoanDetails() {
     const tenureCount = loan.tenure_weeks || (isLap ? 12 : 25)
 
     if (isLap) {
-      return generateMonthlyInstallmentSchedule(
+      const baseSched = generateMonthlyInstallmentSchedule(
         startDate,
         tenureCount,
         loan.emi_amount || Math.round(loan.principal_amount / tenureCount),
         loan.principal_amount,
         false
       )
+      const annualRate = loan.annual_interest_rate || ((loan.loan_products?.interest_rate || 2) * 12)
+      const dimSched = generateDiminishingSchedule(loan.principal_amount, annualRate, tenureCount)
+      return baseSched.map((row, idx) => ({
+        ...row,
+        totalDue: dimSched[idx]?.emi || row.totalDue,
+        principalDue: dimSched[idx]?.principalComponent ?? row.principalDue,
+        interestDue: dimSched[idx]?.interestComponent ?? row.interestDue
+      }))
     } else if (isMonthly) {
       return generateMonthlyInstallmentSchedule(
         startDate,
@@ -169,15 +177,15 @@ export default function LoanDetails() {
           {/* Print Passbook Loan Card */}
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-xs"
+            className="inline-flex items-center bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-xs print:hidden"
           >
-            <Printer size={15} className="mr-1.5" /> Print Loan Card
+            <Printer size={15} className="mr-1.5" /> Print Full-Page Loan Card
           </button>
         </div>
       </div>
 
       {/* Printable Loan Card Area */}
-      <div id="print-area" className="space-y-6">
+      <div id="print-area" className="space-y-6 print:space-y-4 print:text-black">
         {/* Passbook Header (Printed on passbook) */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-4 mb-4">
@@ -327,17 +335,18 @@ export default function LoanDetails() {
             })}
           </div>
 
-          {/* Desktop Full Table View (>= md) */}
-          <div className="hidden md:block overflow-x-auto max-h-[500px]">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold sticky top-0 bg-slate-50/95 backdrop-blur-xs">
+          {/* Desktop Full Table View (>= md, and always shown in Print) */}
+          <div className="hidden md:block print:block overflow-x-auto max-h-[500px] print:max-h-none print:overflow-visible">
+            <table className="w-full text-left text-xs print:text-[11px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold sticky top-0 bg-slate-50/95 backdrop-blur-xs print:static">
                 <tr>
                   <th className="px-4 py-2.5">Inst #</th>
                   <th className="px-4 py-2.5">Due Date</th>
                   <th className="px-4 py-2.5">Due Amount</th>
                   <th className="px-4 py-2.5">Paid Date</th>
                   <th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5 text-right">Collector Sign</th>
+                  <th className="px-4 py-2.5 text-right">RO / Collector Sign</th>
+                  <th className="px-4 py-2.5 text-right">Borrower Sign</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-mono">
@@ -360,6 +369,9 @@ export default function LoanDetails() {
                       </td>
                       <td className="px-4 py-2 text-right border-b border-dashed border-slate-200">
                         {isPaid ? <span className="font-sans text-[10px] text-slate-500">Verified</span> : '___________'}
+                      </td>
+                      <td className="px-4 py-2 text-right border-b border-dashed border-slate-200">
+                        {isPaid ? <span className="font-sans text-[10px] text-slate-500">Signed</span> : '___________'}
                       </td>
                     </tr>
                   )

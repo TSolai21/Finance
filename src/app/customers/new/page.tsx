@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Save, Camera, MapPin as MapPinIcon, Check, User, Phone, Home, Shield, AlertCircle, X } from 'lucide-react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
 import { supabase } from '@/lib/supabase'
 import { generateNextClientId } from '@/lib/idGenerator'
@@ -15,11 +15,11 @@ const GENDER_OPTIONS = [
   { value: 'Other', label: 'Other' }
 ]
 
-const KYC_DOC_OPTIONS = [
-  { value: 'Aadhaar (UID)', label: 'Aadhaar Card (12-Digit UID)' },
+const SECONDARY_ID_OPTIONS = [
   { value: 'Voter ID', label: 'Voter ID (EPIC)' },
-  { value: 'PAN Card', label: 'PAN Card' },
+  { value: 'Bank Passbook', label: 'Bank Passbook' },
   { value: 'Ration Card', label: 'Ration Card' },
+  { value: 'PAN Card', label: 'PAN Card' },
   { value: 'Driving License', label: 'Driving License' }
 ]
 
@@ -63,12 +63,14 @@ export default function CustomerForm() {
     address: '',
     kycDocType: 'Aadhaar (UID)',
     kycDocNumber: '',
+    secondaryIdType: 'Voter ID',
+    secondaryIdNumber: '',
     nomineeName: '',
     nomineeRelationship: 'Husband',
     nomineeDob: '',
     nomineeMobile: '',
-    nomineeAddress: '',
-    centerId: ''
+    nomineeUid: '',
+    nomineeAddress: ''
   })
   
   const [gpsLocation, setGpsLocation] = useState('')
@@ -81,15 +83,6 @@ export default function CustomerForm() {
   useEffect(() => {
     generateNextClientId().then(id => setClientId(id))
   }, [])
-
-  // Fetch Centers for Dropdown
-  const { data: centers } = useQuery({
-    queryKey: ['centers'],
-    queryFn: async () => {
-      const { data } = await supabase.from('centers').select('*, branches(name)')
-      return data || []
-    }
-  })
 
 
   // Real HTML5 GPS Geolocation
@@ -204,6 +197,31 @@ export default function CustomerForm() {
         }
       }
 
+      // 5. Nominee UID Check (1 Nominee UID = Max 1 Active Loan)
+      const cleanNomineeUid = data.nomineeUid.trim()
+      if (cleanNomineeUid) {
+        const { data: nomineeCustomers } = await supabase
+          .from('customers')
+          .select('id, client_id, full_name')
+          .eq('nominee_uid', cleanNomineeUid)
+
+        if (nomineeCustomers && nomineeCustomers.length > 0) {
+          const custIds = nomineeCustomers.map(c => c.id)
+          const { data: activeNomineeLoans } = await supabase
+            .from('loans')
+            .select('id, loan_id, status')
+            .in('customer_id', custIds)
+            .in('status', ['Active', 'Pending Approval'])
+            .limit(1)
+
+          if (activeNomineeLoans && activeNomineeLoans.length > 0) {
+            throw new Error(
+              `Nominee UID "${cleanNomineeUid}" is already linked to active loan ${activeNomineeLoans[0].loan_id}. A nominee with an active loan cannot be accepted for another loan.`
+            )
+          }
+        }
+      }
+
       // Client photo & KYC document links (URL inputs directly to prevent database/storage bloat)
       const photoPath = customerPhotoUrl.trim() || null
       const docPath = kycDocUrl.trim() || null
@@ -217,14 +235,17 @@ export default function CustomerForm() {
           dob: data.dob || null,
           gender: data.gender,
           address: data.address,
-          kyc_doc_type: data.kycDocType,
+          kyc_doc_type: 'Aadhaar (UID)',
           kyc_doc_number: cleanUid,
+          secondary_id_type: data.secondaryIdNumber.trim() ? data.secondaryIdType : null,
+          secondary_id_number: data.secondaryIdNumber.trim() || null,
           nominee_name: data.nomineeName || null,
           nominee_relationship: data.nomineeRelationship || null,
           nominee_dob: data.nomineeDob || null,
           nominee_mobile: cleanNomineeMobile || null,
+          nominee_uid: cleanNomineeUid || null,
           nominee_address: data.nomineeAddress || null,
-          center_id: data.centerId || null,
+          center_id: null,
           photo_url: photoPath,
           kyc_doc_url: docPath,
           gps_location: gpsLocation || null,
@@ -253,10 +274,6 @@ export default function CustomerForm() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
-    if (!formData.centerId) {
-      setFormError('Please select a Center for the customer.')
-      return
-    }
     createCustomer.mutate(formData)
   }
 
@@ -362,19 +379,18 @@ export default function CustomerForm() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">KYC Document Type *</label>
-              <Select
-                value={KYC_DOC_OPTIONS.find(opt => opt.value === formData.kycDocType)}
-                options={KYC_DOC_OPTIONS}
-                onChange={(opt) => setFormData(prev => ({ ...prev, kycDocType: opt?.value || 'Aadhaar (UID)' }))}
-                styles={customSelectStyles}
-                isSearchable={false}
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Primary ID Type *</label>
+              <input
+                type="text"
+                readOnly
+                value="Aadhaar Card (12-Digit UID)"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-700 font-semibold outline-none"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                UID / Document Number * <span className="text-[10px] text-indigo-600 font-mono">(1 UID = 1 Permanent Client)</span>
+                Primary UID / Aadhaar Number * <span className="text-[10px] text-indigo-600 font-mono">(1 UID = 1 Permanent Client)</span>
               </label>
               <input
                 type="text"
@@ -384,6 +400,29 @@ export default function CustomerForm() {
                 onChange={handleChange}
                 placeholder="e.g. 1234 5678 9012"
                 className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 font-mono font-medium"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Secondary ID Type (Client Only)</label>
+              <Select
+                value={SECONDARY_ID_OPTIONS.find(opt => opt.value === formData.secondaryIdType)}
+                options={SECONDARY_ID_OPTIONS}
+                onChange={(opt) => setFormData(prev => ({ ...prev, secondaryIdType: opt?.value || 'Voter ID' }))}
+                styles={customSelectStyles}
+                isSearchable={false}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Secondary ID Number (Voter / Bank / Ration)</label>
+              <input
+                type="text"
+                name="secondaryIdNumber"
+                value={formData.secondaryIdNumber}
+                onChange={handleChange}
+                placeholder="Optional secondary ID number"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 font-mono"
               />
             </div>
 
@@ -397,21 +436,6 @@ export default function CustomerForm() {
                 onChange={handleChange}
                 placeholder="Door No, Street Name, Village/Area, Landmark, Pincode"
                 className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Center / Branch *</label>
-              <Select
-                options={centers?.map(c => ({
-                  value: c.id,
-                  label: `${c.name} (${(c.branches as any)?.name || 'Branch'} • Meeting: ${c.meeting_day || 'N/A'})`
-                })) || []}
-                onChange={(option) => setFormData(prev => ({ ...prev, centerId: option?.value || '' }))}
-                placeholder="-- Search & Select Center --"
-                isClearable
-                isSearchable
-                styles={customSelectStyles}
               />
             </div>
           </div>
@@ -483,7 +507,22 @@ export default function CustomerForm() {
               />
             </div>
 
-            <div className="md:col-span-2 lg:col-span-4">
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nominee UID / Aadhaar Number * <span className="text-[10px] text-indigo-600 font-mono">(Max 1 Active Loan per Nominee)</span>
+              </label>
+              <input
+                type="text"
+                name="nomineeUid"
+                required
+                value={formData.nomineeUid}
+                onChange={handleChange}
+                placeholder="e.g. 9876 5432 1098"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 font-mono"
+              />
+            </div>
+
+            <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">Nominee Address (Optional, if different)</label>
               <input
                 type="text"

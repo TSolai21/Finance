@@ -6,8 +6,17 @@ import { Save, Banknote, AlertCircle, X, Users, CheckCircle2 } from 'lucide-reac
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
 import { supabase } from '@/lib/supabase'
+import { useAppStore } from '@/store/appStore'
+import { customSelectStyles } from '@/components/ui/SelectStyles'
 import { CashDenominations, calculateDenominationTotal } from '@/lib/cashManagement'
 import { calculateLoanDemand } from '@/lib/installments'
+
+const SINGLE_PRODUCT_FILTERS = [
+  { value: 'ALL', label: 'All Loan Products (LAP, Monthly, MF)' },
+  { value: 'LAP', label: 'LAP (Mortgage Loan)' },
+  { value: 'Monthly Interest', label: 'Monthly Interest / Bullet' },
+  { value: 'Micro Finance', label: 'Micro Finance' }
+]
 
 interface CenterClientRow {
   loanId: string
@@ -21,18 +30,22 @@ interface CenterClientRow {
   paymentMode: 'Cash' | 'UPI'
   utrNumber: string
   status: 'Collected' | 'Not Collected'
+  attendance: 'Present' | 'Absent'
 }
 
 export default function CollectionForm() {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const user = useAppStore(state => state.user)
 
-  // Entry Mode: Center Bulk Collection Sheet vs Single Loan
+  // Entry Mode: Center Bulk Collection Sheet vs Single Loan (LAP / Monthly / Individual)
   const [entryMode, setEntryMode] = useState<'center-bulk' | 'single'>('center-bulk')
 
-  // Hierarchy selections
+  // Hierarchy & Product selections
   const [selectedCenterId, setSelectedCenterId] = useState('')
   const [selectedLoanId, setSelectedLoanId] = useState('')
+  const [singleProductFilter, setSingleProductFilter] = useState<'ALL' | 'LAP' | 'Monthly Interest' | 'Micro Finance'>('ALL')
+  const [singlePaymentType, setSinglePaymentType] = useState<'EMI / Interest' | 'Part-Payment'>('EMI / Interest')
 
   // Single Entry details
   const [amount, setAmount] = useState('')
@@ -82,6 +95,8 @@ export default function CollectionForm() {
           first_emi_date,
           status,
           customer_id,
+          center_id,
+          loan_products (name, type, interest_rate),
           customers (
             id,
             client_id,
@@ -96,15 +111,25 @@ export default function CollectionForm() {
     }
   })
 
-  // Filtered Loans based on selected Center
+  // Filtered Loans based on entry mode, center, and product type
   const filteredLoans = useMemo(() => {
     if (!activeLoans) return []
-    return activeLoans.filter(l => {
+    return activeLoans.filter((l: any) => {
       const cust = l.customers as any
-      if (selectedCenterId && cust?.center_id !== selectedCenterId) return false
+      const loanCenterId = l.center_id || cust?.center_id
+      const prodType = l.loan_products?.type || 'Micro Finance'
+
+      if (entryMode === 'center-bulk') {
+        if (selectedCenterId && loanCenterId !== selectedCenterId) return false
+        return true
+      }
+
+      // Single Loan mode: supports LAP, Monthly Interest, and MF without requiring a Center
+      if (selectedCenterId && loanCenterId !== selectedCenterId) return false
+      if (singleProductFilter !== 'ALL' && prodType !== singleProductFilter) return false
       return true
     })
-  }, [activeLoans, selectedCenterId])
+  }, [activeLoans, selectedCenterId, entryMode, singleProductFilter])
 
   // Sync client rows when selected center changes
   useEffect(() => {
@@ -127,7 +152,8 @@ export default function CollectionForm() {
         collectedAmount: due, // Default to due amount for fast entry
         paymentMode: 'Cash',
         utrNumber: '',
-        status: 'Collected'
+        status: 'Collected',
+        attendance: 'Present'
       }
     })
     setClientRows(rows)
@@ -256,7 +282,8 @@ export default function CollectionForm() {
         )
       }
 
-      const voucherTimestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+      const todayDate = new Date().toISOString().slice(0, 10)
+      const voucherTimestamp = todayDate.replace(/-/g, '')
       const insertPayloads = activeCollectedRows.map((row, idx) => ({
         loan_id: row.loanId,
         customer_id: row.customerId,
@@ -265,11 +292,28 @@ export default function CollectionForm() {
         utr_number: row.paymentMode === 'UPI' ? row.utrNumber.trim() : null,
         voucher_number: `VCH-${voucherTimestamp}-${Math.floor(1000 + idx * 10 + Math.random() * 9)}`,
         denominations: row.paymentMode === 'Cash' ? denominations : null,
+        collected_by: user?.id || null,
         status: 'Pending Approval' // Maker-Checker gate
       }))
 
       const { data, error } = await supabase.from('collections').insert(insertPayloads).select()
       if (error) throw error
+
+      // Save MF Client Attendance for all clients in the center meeting
+      try {
+        const attendancePayloads = clientRows.map(row => ({
+          loan_id: row.loanId,
+          customer_id: row.customerId,
+          center_id: selectedCenterId || null,
+          meeting_date: todayDate,
+          status: row.attendance,
+          marked_by: user?.id || null
+        }))
+        await supabase.from('mf_attendance').upsert(attendancePayloads, { onConflict: 'loan_id,meeting_date' })
+      } catch (attErr) {
+        console.warn('Attendance save skipped:', attErr)
+      }
+
       return data
     },
     onSuccess: (data) => {
@@ -309,7 +353,11 @@ export default function CollectionForm() {
           amount: numAmount,
           payment_mode: paymentMode,
           utr_number: utrNumber || null,
+          voucher_number: voucherCode,
           denominations: paymentMode === 'Cash' ? denominations : null,
+          principal_component: singlePaymentType === 'Part-Payment' ? numAmount : 0,
+          interest_component: singlePaymentType === 'EMI / Interest' && (currentLoan as any)?.loan_products?.type === 'Monthly Interest' ? numAmount : 0,
+          collected_by: user?.id || null,
           status: 'Pending Approval'
         })
         .select()
@@ -365,7 +413,7 @@ export default function CollectionForm() {
                     entryMode === 'center-bulk' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Center Bulk Sheet (All Clients)
+                  MF Center Bulk Sheet
                 </button>
                 <button
                   type="button"
@@ -374,7 +422,7 @@ export default function CollectionForm() {
                     entryMode === 'single' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Single Loan Entry
+                  LAP / Monthly / Single Loan
                 </button>
               </div>
 
@@ -409,9 +457,27 @@ export default function CollectionForm() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {entryMode === 'single' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Loan Product Type</label>
+                    <Select
+                      value={SINGLE_PRODUCT_FILTERS.find(o => o.value === singleProductFilter)}
+                      options={SINGLE_PRODUCT_FILTERS}
+                      onChange={(opt: any) => {
+                        setSingleProductFilter((opt?.value || 'ALL') as any)
+                        setSelectedLoanId('')
+                      }}
+                      isSearchable={false}
+                      styles={customSelectStyles}
+                    />
+                  </div>
+                )}
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Select Center *</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {entryMode === 'center-bulk' ? 'Select Center *' : 'Filter by Center (Optional for LAP/Monthly)'}
+                  </label>
                   <Select
                     options={centers?.map(c => ({
                       value: c.id,
@@ -422,37 +488,34 @@ export default function CollectionForm() {
                       setSelectedLoanId('')
                     }}
                     isClearable
-                    placeholder="-- Select Center to Load All Clients --"
-                    styles={{
-                      control: (base) => ({ ...base, borderColor: '#cbd5e1', borderRadius: '0.5rem', fontSize: '0.875rem' })
-                    }}
+                    placeholder={entryMode === 'center-bulk' ? '-- Select Center to Load All Clients --' : '-- All Centers / Non-Center Loans --'}
+                    styles={customSelectStyles}
                   />
                 </div>
 
                 {entryMode === 'single' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Select Borrower Loan *</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Select Borrower Loan (LAP / Monthly / MF) *</label>
                     <Select
                       value={currentLoan ? {
                         value: currentLoan.id,
-                        label: `${currentLoan.loan_id} • ${(currentLoan.customers as any)?.full_name} (${(currentLoan.customers as any)?.client_id})`
+                        label: `${currentLoan.loan_id} (${(currentLoan as any).loan_products?.type || 'Loan'}) • ${(currentLoan.customers as any)?.full_name}`
                       } : null}
-                      options={filteredLoans.map(l => ({
+                      options={filteredLoans.map((l: any) => ({
                         value: l.id,
-                        label: `${l.loan_id} • ${(l.customers as any)?.full_name} (${(l.customers as any)?.client_id}) • EWI: ₹${l.emi_amount || 'N/A'}`
+                        label: `${l.loan_id} [${l.loan_products?.type || 'MF'}] • ${l.customers?.full_name} (${l.customers?.client_id}) • Due: ₹${l.emi_amount || 'Part-Pay'}`
                       }))}
                       onChange={(opt) => {
                         setSelectedLoanId(opt?.value || '')
                         if (opt) {
                           const l = activeLoans?.find(item => item.id === opt.value)
                           if (l?.emi_amount) setAmount(l.emi_amount.toString())
+                          else setAmount('')
                         }
                       }}
                       placeholder="-- Search & Select Borrower Loan --"
                       isSearchable
-                      styles={{
-                        control: (base) => ({ ...base, borderColor: '#cbd5e1', borderRadius: '0.5rem', fontSize: '0.875rem' })
-                      }}
+                      styles={customSelectStyles}
                     />
                   </div>
                 )}
@@ -497,6 +560,7 @@ export default function CollectionForm() {
                             <th className="px-4 py-3 w-36">Collected Amount (₹)</th>
                             <th className="px-4 py-3">Mode</th>
                             <th className="px-4 py-3">UPI / UTR Number</th>
+                            <th className="px-4 py-3 text-center">Attendance</th>
                             <th className="px-4 py-3 text-right">Status</th>
                           </tr>
                         </thead>
@@ -557,13 +621,28 @@ export default function CollectionForm() {
                                   <span className="text-slate-400 font-mono text-[11px]">—</span>
                                 )}
                               </td>
-                              <td className="px-4 py-3 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() => updateRow(idx, {
-                                    status: row.status === 'Collected' ? 'Not Collected' : 'Collected',
-                                    collectedAmount: row.status === 'Collected' ? 0 : row.dueAmount
-                                  })}
+                                <td className="px-4 py-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => updateRow(idx, {
+                                      attendance: row.attendance === 'Present' ? 'Absent' : 'Present'
+                                    })}
+                                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+                                      row.attendance === 'Present'
+                                        ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                                        : 'bg-amber-100 text-amber-800 border border-amber-200'
+                                    }`}
+                                  >
+                                    {row.attendance === 'Present' ? '✓ Present' : '✕ Absent'}
+                                  </button>
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => updateRow(idx, {
+                                      status: row.status === 'Collected' ? 'Not Collected' : 'Collected',
+                                      collectedAmount: row.status === 'Collected' ? 0 : row.dueAmount
+                                    })}
                                   className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
                                     row.status === 'Collected'
                                       ? 'bg-emerald-100 text-emerald-800 hover:bg-rose-50 hover:text-rose-700'
@@ -705,6 +784,28 @@ export default function CollectionForm() {
                   <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
                     2. Payment Mode & Collection Details
                   </h2>
+
+                  {(currentLoan as any)?.loan_products?.type === 'Monthly Interest' && (
+                    <div className="mb-4 p-3 bg-purple-50 border border-purple-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-purple-900">Monthly Interest / Bullet Collection Type:</span>
+                      <div className="flex space-x-2">
+                        {(['EMI / Interest', 'Part-Payment'] as const).map(pt => (
+                          <button
+                            key={pt}
+                            type="button"
+                            onClick={() => setSinglePaymentType(pt)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                              singlePaymentType === pt
+                                ? 'bg-purple-700 text-white border-purple-700'
+                                : 'bg-white text-purple-800 border-purple-300'
+                            }`}
+                          >
+                            {pt === 'EMI / Interest' ? 'Monthly Interest' : 'Principal Part-Payment'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>

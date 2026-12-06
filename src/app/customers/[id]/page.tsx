@@ -100,6 +100,11 @@ export default function CustomerDetails() {
                 <div>
                   <span className="text-slate-500 block text-[10px]">KYC Document & UID</span>
                   <span className="text-slate-800 font-mono font-medium">{customer.kyc_doc_type || 'Aadhaar (UID)'}: {customer.kyc_doc_number || 'N/A'}</span>
+                  {customer.secondary_id_number && (
+                    <span className="text-slate-600 font-mono block text-[11px] mt-0.5">
+                      {customer.secondary_id_type || 'Secondary ID'}: {customer.secondary_id_number}
+                    </span>
+                  )}
                   {customer.kyc_doc_url && (
                     <a href={customer.kyc_doc_url} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline block text-[11px] mt-0.5 font-medium">
                       📄 View Document Link ↗
@@ -183,6 +188,10 @@ export default function CustomerDetails() {
                   <span className="text-slate-700">{customer.nominee_dob || 'N/A'}</span>
                 </div>
                 <div>
+                  <span className="text-slate-400 text-[10px] block">Nominee UID</span>
+                  <span className="text-slate-700 font-mono">{customer.nominee_uid || 'N/A'}</span>
+                </div>
+                <div className="col-span-2">
                   <span className="text-slate-400 text-[10px] block">Address</span>
                   <span className="text-slate-700">{customer.nominee_address || 'Same as client'}</span>
                 </div>

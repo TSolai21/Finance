@@ -50,10 +50,12 @@ type ReportTab =
   | 'cash_book'
   | 'outstanding'
   | 'disbursements'
+  | 'attendance'
   | 'pnl'
 
 export default function Reports() {
   const profile = useAppStore(state => state.profile)
+  const user = useAppStore(state => state.user)
   const isStaff = profile?.role === 'Staff'
 
   const [activeTab, setActiveTab] = useState<ReportTab>('portfolio')
@@ -94,8 +96,8 @@ export default function Reports() {
     }
   })
 
-  // 2. Fetch Loans
-  const { data: loans } = useQuery({
+  // 2. Fetch Loans (Scoped to RO / Staff if role === 'Staff')
+  const { data: rawLoans } = useQuery({
     queryKey: ['report-loans'],
     queryFn: async () => {
       const { data } = await supabase
@@ -111,6 +113,7 @@ export default function Reports() {
             nominee_name,
             nominee_mobile,
             address,
+            center_id,
             centers(name, branches(name))
           )
         `)
@@ -118,20 +121,94 @@ export default function Reports() {
     }
   })
 
-  // 3. Fetch Collections
-  const { data: collections } = useQuery({
+  const loans = useMemo(() => {
+    if (!rawLoans) return []
+    if (!isStaff) return rawLoans
+    return rawLoans.filter((l: any) =>
+      l.created_by === user?.id ||
+      (profile?.center_id && (l.center_id === profile.center_id || l.customers?.center_id === profile.center_id))
+    )
+  }, [rawLoans, isStaff, user?.id, profile?.center_id])
+
+  // 3. Fetch Collections (Scoped to RO / Staff if role === 'Staff')
+  const { data: rawCollections } = useQuery({
     queryKey: ['report-collections'],
     queryFn: async () => {
       const { data } = await supabase
         .from('collections')
         .select(`
           *,
-          loans(loan_id, principal_amount, emi_amount, loan_products(name, type)),
-          customers(full_name, client_id, mobile_number, centers(name, branches(name)))
+          loans(loan_id, principal_amount, emi_amount, created_by, center_id, loan_products(name, type)),
+          customers(full_name, client_id, mobile_number, center_id, centers(name, branches(name)))
         `)
       return data || []
     }
   })
+
+  const collections = useMemo(() => {
+    if (!rawCollections) return []
+    if (!isStaff) return rawCollections
+    return rawCollections.filter((c: any) =>
+      c.collected_by === user?.id ||
+      c.loans?.created_by === user?.id ||
+      (profile?.center_id && (c.loans?.center_id === profile.center_id || c.customers?.center_id === profile.center_id))
+    )
+  }, [rawCollections, isStaff, user?.id, profile?.center_id])
+
+  // 3b. Fetch MF Attendance Records
+  const { data: attendanceRecords } = useQuery({
+    queryKey: ['report-mf-attendance'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('mf_attendance')
+        .select('*, customers(client_id, full_name, mobile_number), loans(loan_id), centers(name)')
+        .order('meeting_date', { ascending: false })
+      return data || []
+    }
+  })
+
+  const attendanceReportRows = useMemo(() => {
+    if (!attendanceRecords || attendanceRecords.length === 0) return []
+    const grouped: Record<string, {
+      clientId: string
+      clientName: string
+      mobile: string
+      loanNumber: string
+      centerName: string
+      presentCount: number
+      absentCount: number
+      lastMeetingDate: string
+    }> = {}
+
+    for (const rec of attendanceRecords as any[]) {
+      const key = rec.loan_id || rec.customer_id
+      if (!grouped[key]) {
+        grouped[key] = {
+          clientId: rec.customers?.client_id || '',
+          clientName: rec.customers?.full_name || 'Borrower',
+          mobile: rec.customers?.mobile_number || '',
+          loanNumber: rec.loans?.loan_id || '',
+          centerName: rec.centers?.name || 'Center',
+          presentCount: 0,
+          absentCount: 0,
+          lastMeetingDate: rec.meeting_date || ''
+        }
+      }
+      if (rec.status === 'Present') grouped[key].presentCount += 1
+      else grouped[key].absentCount += 1
+    }
+
+    return Object.values(grouped).map(item => {
+      const totalMeetings = item.presentCount + item.absentCount
+      const attendancePercent = totalMeetings > 0 ? Math.round((item.presentCount / totalMeetings) * 100) : 0
+      return {
+        ...item,
+        totalMeetings,
+        attendancePercent,
+        yearlyBenefitEligible: attendancePercent >= 90 ? 'Eligible' : 'Not Eligible'
+      }
+    })
+  }, [attendanceRecords])
 
   // 4. Fetch Profiles / RO Staff
   const { data: staffList } = useQuery({
@@ -527,6 +604,21 @@ export default function Reports() {
         { Metric: 'Total Receivable', Amount: outstandingBreakdown.totalReceivable }
       ]
       exportToCSV(rows, `RAM_Finance_Outstanding_Report_${reportDate}`)
+    } else if (activeTab === 'attendance') {
+      const rows = attendanceReportRows.map(r => ({
+        'Client ID': r.clientId,
+        'Borrower Name': r.clientName,
+        'Mobile': r.mobile,
+        'Loan ID': r.loanNumber,
+        'Center': r.centerName,
+        'Present': r.presentCount,
+        'Absent': r.absentCount,
+        'Total Meetings': r.totalMeetings,
+        'Attendance %': `${r.attendancePercent}%`,
+        'Yearly Benefit': r.yearlyBenefitEligible,
+        'Last Meeting': r.lastMeetingDate
+      }))
+      exportToCSV(rows, `RAM_Finance_MF_Attendance_Report_${reportDate}`)
     } else {
       const rows = (loans || []).map(l => {
         const staff = staffList?.find(s => s.id === l.created_by || s.center_id === (l.customers as any)?.center_id)
@@ -679,6 +771,15 @@ export default function Reports() {
           }`}
         >
           Portfolio Mix
+        </button>
+
+        <button
+          onClick={() => setActiveTab('attendance')}
+          className={`px-3.5 py-2 rounded-lg whitespace-nowrap transition-all ${
+            activeTab === 'attendance' ? 'bg-white text-indigo-700 shadow-xs' : 'hover:text-slate-900'
+          }`}
+        >
+          MF Attendance Report
         </button>
 
         {/* Profit & Loss: Hidden from Staff logins */}
@@ -1154,7 +1255,69 @@ export default function Reports() {
         </div>
       )}
 
-      {/* ---------------- 8. PROFIT & LOSS (Protected from Staff) ---------------- */}
+      {/* ---------------- 8. MF ATTENDANCE REPORT (YEARLY BENEFIT) ---------------- */}
+      {activeTab === 'attendance' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-800">Microfinance Client Attendance Report</h2>
+              <p className="text-xs text-slate-500">Tracks weekly center meeting attendance for attendance-based yearly benefit eligibility (≥ 90%)</p>
+            </div>
+            <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-200">
+              {attendanceReportRows.length} Clients Tracked
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3">Client &amp; Loan</th>
+                  <th className="px-4 py-3">Center</th>
+                  <th className="px-4 py-3 text-center">Present</th>
+                  <th className="px-4 py-3 text-center">Absent</th>
+                  <th className="px-4 py-3 text-center">Total Meetings</th>
+                  <th className="px-4 py-3 text-center">Attendance %</th>
+                  <th className="px-4 py-3 text-right">Yearly Benefit Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {attendanceReportRows.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-800">{row.clientName}</p>
+                      <span className="font-mono text-[10px] text-indigo-700">{row.clientId} • {row.loanNumber}</span>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 font-medium">{row.centerName}</td>
+                    <td className="px-4 py-3 text-center font-mono font-bold text-emerald-700">{row.presentCount}</td>
+                    <td className="px-4 py-3 text-center font-mono font-bold text-rose-600">{row.absentCount}</td>
+                    <td className="px-4 py-3 text-center font-mono text-slate-700">{row.totalMeetings}</td>
+                    <td className="px-4 py-3 text-center font-mono font-black text-indigo-700">{row.attendancePercent}%</td>
+                    <td className="px-4 py-3 text-right">
+                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold ${
+                        row.yearlyBenefitEligible === 'Eligible'
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                      }`}>
+                        {row.yearlyBenefitEligible}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {attendanceReportRows.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-10 text-center text-slate-400 text-xs">
+                      No Microfinance attendance records logged yet. Attendance is automatically recorded during MF Center Bulk Collection entry.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- 9. PROFIT & LOSS (Protected from Staff) ---------------- */}
       {activeTab === 'pnl' && !isStaff && (
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs max-w-2xl">
           <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">Branch Profit & Loss Statement</h2>

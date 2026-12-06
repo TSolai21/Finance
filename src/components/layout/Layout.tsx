@@ -18,7 +18,8 @@ import {
   PlusCircle,
   X,
   DollarSign,
-  User
+  User,
+  Building
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -133,6 +134,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           )}
           {(role === 'Manager' || role === 'Admin') && (
             <NavItem to="/approvals" icon={<CheckCircle2 size={20} />} label="Approvals" isOpen={sidebarOpen} />
+          )}
+          {(role === 'Manager' || role === 'Admin') && (
+            <NavItem to="/settings/branches" icon={<Building size={20} />} label="Centers" isOpen={sidebarOpen} />
           )}
           <NavItem to="/reports" icon={<Activity size={20} />} label="Reports" isOpen={sidebarOpen} />
         </nav>

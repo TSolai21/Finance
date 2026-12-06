@@ -51,11 +51,25 @@ export function getCyclePrefix(cycleNumber: number): string {
 }
 
 /**
- * Generate Next Cycle-Based Loan ID:
- * e.g., PPRA0001 for 1st cycle, PPRB0001 for 2nd cycle
+ * Generate Next Unique Loan ID by Product Type:
+ * - Micro Finance: Cycle-based (PPRA0001, PPRB0001, ...)
+ * - LAP: PPR + YYYYMM + 0001 (e.g., PPR2026060001)
+ * - Monthly Interest / Bullet: PPRM + YYYYMM + 0001 (e.g., PPRM2026060001)
  */
-export async function generateNextLoanId(cycleNumber: number = 1): Promise<string> {
-  const prefix = getCyclePrefix(cycleNumber)
+export async function generateNextLoanId(
+  cycleNumber: number = 1,
+  productType: 'Micro Finance' | 'LAP' | 'Monthly Interest' = 'Micro Finance',
+  disbursementDate?: string
+): Promise<string> {
+  let prefix = getCyclePrefix(cycleNumber)
+
+  if (productType === 'LAP' || productType === 'Monthly Interest') {
+    const refDate = disbursementDate ? new Date(disbursementDate) : new Date()
+    const validDate = isNaN(refDate.getTime()) ? new Date() : refDate
+    const yyyy = validDate.getFullYear().toString()
+    const mm = (validDate.getMonth() + 1).toString().padStart(2, '0')
+    prefix = productType === 'Monthly Interest' ? `PPRM${yyyy}${mm}` : `PPR${yyyy}${mm}`
+  }
 
   try {
     const { data, error } = await supabase
@@ -63,7 +77,7 @@ export async function generateNextLoanId(cycleNumber: number = 1): Promise<strin
       .select('loan_id')
       .ilike('loan_id', `${prefix}%`)
       .order('created_at', { ascending: false })
-      .limit(50)
+      .limit(100)
 
     if (error || !data || data.length === 0) {
       return `${prefix}0001`
@@ -72,9 +86,13 @@ export async function generateNextLoanId(cycleNumber: number = 1): Promise<strin
     let maxNum = 0
     for (const row of data) {
       if (row.loan_id && row.loan_id.startsWith(prefix)) {
-        const numPart = parseInt(row.loan_id.replace(prefix, ''), 10)
-        if (!isNaN(numPart) && numPart > maxNum) {
-          maxNum = numPart
+        const suffix = row.loan_id.slice(prefix.length)
+        // Ensure suffix is purely numeric (4 digits) so PPR2026... doesn't clash with PPRA...
+        if (/^\d+$/.test(suffix)) {
+          const numPart = parseInt(suffix, 10)
+          if (!isNaN(numPart) && numPart > maxNum) {
+            maxNum = numPart
+          }
         }
       }
     }
