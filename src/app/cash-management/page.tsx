@@ -121,20 +121,24 @@ export default function BranchCashManagement() {
     }
   })
 
-  // Calculate Automated Totals from actual database rows
+  // Calculate Automated Totals from actual database rows (supports Split Cash+UPI payments)
   const cashCollections = useMemo(() => {
     return (
-      dayCollections
-        ?.filter(c => c.payment_mode === 'Cash')
-        .reduce((sum, c) => sum + (c.amount || 0), 0) || 0
+      dayCollections?.reduce((sum, c) => {
+        if (c.payment_mode === 'Cash') return sum + (c.amount || 0)
+        if (c.payment_mode === 'Split') return sum + (c.cash_amount || 0)
+        return sum
+      }, 0) || 0
     )
   }, [dayCollections])
 
   const digitalCollections = useMemo(() => {
     return (
-      dayCollections
-        ?.filter(c => c.payment_mode !== 'Cash')
-        .reduce((sum, c) => sum + (c.amount || 0), 0) || 0
+      dayCollections?.reduce((sum, c) => {
+        if (c.payment_mode === 'UPI' || c.payment_mode === 'Bank Transfer') return sum + (c.amount || 0)
+        if (c.payment_mode === 'Split') return sum + (c.upi_amount || 0)
+        return sum
+      }, 0) || 0
     )
   }, [dayCollections])
 

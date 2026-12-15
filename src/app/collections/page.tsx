@@ -12,7 +12,8 @@ import {
   X,
   Check,
   Edit2,
-  Eye
+  Eye,
+  Send
 } from 'lucide-react'
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -22,10 +23,12 @@ import { customSelectStyles } from '@/components/ui/SelectStyles'
 const PAYMENT_MODE_OPTIONS = [
   { value: 'Cash', label: 'Cash' },
   { value: 'UPI', label: 'UPI' },
+  { value: 'Split', label: 'Split (Cash + UPI)' },
   { value: 'Bank Transfer', label: 'Bank Transfer' }
 ]
 
 const COLLECTION_STATUS_OPTIONS = [
+  { value: 'Draft', label: 'Draft (Saved by Agent)' },
   { value: 'Approved', label: 'Approved' },
   { value: 'Pending Approval', label: 'Pending Approval' },
   { value: 'Rejected', label: 'Rejected' }
@@ -169,6 +172,30 @@ export default function Collections() {
     onError: (err: any) => alert(`Failed to update collection: ${err.message}`)
   })
 
+  // Move Draft Collection(s) to Manager (Pending Approval)
+  const moveToManagerMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      if (!ids || ids.length === 0) return
+      const { error } = await supabase
+        .from('collections')
+        .update({ status: 'Pending Approval' })
+        .in('id', ids)
+      if (error) throw error
+      return ids.length
+    },
+    onSuccess: (count) => {
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      queryClient.invalidateQueries({ queryKey: ['pending-collections'] })
+      alert(`Moved ${count} collection${count === 1 ? '' : 's'} to Manager for approval!`)
+    },
+    onError: (err: any) => alert(`Failed to move to Manager: ${err.message}`)
+  })
+
+  const draftCollections = useMemo(
+    () => (collections || []).filter((c: any) => c.status === 'Draft'),
+    [collections]
+  )
+
   const handleOpenEdit = (col: any) => {
     setEditingCollection(col)
     setEditFormData({
@@ -194,7 +221,8 @@ export default function Collections() {
         filterMode === 'ALL' ||
         (filterMode === 'CASH' && c.payment_mode === 'Cash') ||
         (filterMode === 'CREDIT' && (c.payment_mode === 'Credit' || c.payment_mode === 'Bank Transfer')) ||
-        (filterMode === 'UPI' && c.payment_mode === 'UPI')
+        (filterMode === 'UPI' && c.payment_mode === 'UPI') ||
+        (filterMode === 'SPLIT' && c.payment_mode === 'Split')
 
       return matchSearch && matchMode
     })
@@ -219,6 +247,32 @@ export default function Collections() {
           <Plus size={18} className="mr-1.5 md:mr-2 stroke-[2.5]" /> <span className="hidden sm:inline">New Collection</span><span className="sm:hidden">New</span>
         </Link>
       </div>
+
+      {/* Drafts Pending Move to Manager Banner */}
+      {draftCollections.length > 0 && (
+        <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-sky-900">
+              {draftCollections.length} Draft Collection{draftCollections.length > 1 ? 's' : ''} Saved (Not Yet Sent to Manager)
+            </p>
+            <p className="text-xs text-sky-700 mt-0.5">
+              Review your entries below and click &quot;Move to Manager&quot; when ready for Manager approval.
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              if (confirm(`Move all ${draftCollections.length} draft collection(s) to Manager for approval?`)) {
+                moveToManagerMutation.mutate(draftCollections.map((d: any) => d.id))
+              }
+            }}
+            disabled={moveToManagerMutation.isPending}
+            className="inline-flex items-center justify-center bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all shrink-0 disabled:opacity-50"
+          >
+            <Send size={14} className="mr-1.5" />
+            Move All {draftCollections.length} to Manager
+          </button>
+        </div>
+      )}
 
       {/* Search & Filter Bar (Matching Screenshot) */}
       <div className="flex items-center space-x-2.5">
@@ -255,7 +309,7 @@ export default function Collections() {
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between text-xs animate-in fade-in zoom-in-95 duration-150">
           <span className="font-bold text-slate-500 uppercase text-[10px] tracking-wider">Mode:</span>
           <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar">
-            {['ALL', 'CASH', 'CREDIT', 'UPI'].map(mode => (
+            {['ALL', 'CASH', 'UPI', 'SPLIT', 'CREDIT'].map(mode => (
               <button
                 key={mode}
                 onClick={() => setFilterMode(mode)}
@@ -303,18 +357,37 @@ export default function Collections() {
                         ₹{col.amount?.toLocaleString()}
                       </div>
                       <div className="text-[10px] font-bold text-slate-700 uppercase tracking-wider mt-0.5">
-                        {col.payment_mode === 'Cash' ? 'CASH' : col.payment_mode === 'UPI' ? 'UPI' : 'CREDIT'}
+                        {col.payment_mode === 'Split'
+                          ? `SPLIT (₹${col.cash_amount || 0} Cash + ₹${col.upi_amount || 0} UPI)`
+                          : col.payment_mode === 'Cash' ? 'CASH' : col.payment_mode === 'UPI' ? 'UPI' : 'CREDIT'}
                       </div>
                     </div>
                   </div>
 
                   {/* Bottom row: Timestamp + Action Buttons */}
                   <div className="flex items-center justify-between mt-3.5 pt-0.5">
-                    <span className="text-xs text-slate-400 font-medium">
-                      {formatCardDate(col.created_at)}
-                    </span>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs text-slate-400 font-medium">
+                        {formatCardDate(col.created_at)}
+                      </span>
+                      {col.status === 'Draft' && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
+                          Draft
+                        </span>
+                      )}
+                    </div>
 
                     <div className="flex items-center space-x-2">
+                      {col.status === 'Draft' && (
+                        <button
+                          onClick={() => moveToManagerMutation.mutate([col.id])}
+                          disabled={moveToManagerMutation.isPending}
+                          className="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[10px] font-bold hover:bg-sky-700 transition-colors inline-flex items-center"
+                          title="Move to Manager"
+                        >
+                          <Send size={11} className="mr-1" /> Move to Manager
+                        </button>
+                      )}
                       {/* Edit Icon */}
                       <button
                         onClick={() => handleOpenEdit(col)}
@@ -365,10 +438,18 @@ export default function Collections() {
                       <td className="px-6 py-4 font-mono font-bold text-indigo-700">{col.loans?.loan_id}</td>
                       <td className="px-6 py-4 text-slate-700 font-medium">{col.customers?.full_name}</td>
                       <td className="px-6 py-4 font-bold text-slate-800">₹{col.amount?.toLocaleString()}</td>
-                      <td className="px-6 py-4 text-slate-600 font-semibold">{col.payment_mode}</td>
+                      <td className="px-6 py-4 text-slate-600 font-semibold">
+                        <span>{col.payment_mode}</span>
+                        {col.payment_mode === 'Split' && (
+                          <span className="block text-[10px] font-mono text-purple-700">
+                            Cash: ₹{col.cash_amount || 0} + UPI: ₹{col.upi_amount || 0}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-6 py-4">
                         <span className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
                           col.status === 'Approved' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' :
+                          col.status === 'Draft' ? 'bg-sky-100 text-sky-800 border-sky-200' :
                           col.status === 'Rejected' ? 'bg-rose-100 text-rose-800 border-rose-200' :
                           'bg-amber-100 text-amber-800 border-amber-200'
                         }`}>
@@ -376,6 +457,16 @@ export default function Collections() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right space-x-1">
+                        {col.status === 'Draft' && (
+                          <button
+                            onClick={() => moveToManagerMutation.mutate([col.id])}
+                            disabled={moveToManagerMutation.isPending}
+                            className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors inline-flex items-center mr-1"
+                            title="Move to Manager for Approval"
+                          >
+                            <Send size={12} className="mr-1" /> Move to Manager
+                          </button>
+                        )}
                         <Link
                           href={`/collections/${col.id}`}
                           className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors inline-flex items-center justify-center"

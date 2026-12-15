@@ -3,16 +3,34 @@
 import { useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
-import { Printer, CheckCircle, ShieldCheck, MessageSquare, AlertCircle, QrCode } from 'lucide-react'
+import { Printer, CheckCircle, ShieldCheck, MessageSquare, AlertCircle, QrCode, Send } from 'lucide-react'
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs'
 import { formatPostCollectionMessage, getWhatsAppClickToChatUrl } from '@/lib/whatsapp'
 
 export default function CollectionVoucher() {
   const { id } = useParams()
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [thermalMode, setThermalMode] = useState(false)
+
+  const moveToManager = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from('collections')
+        .update({ status: 'Pending Approval' })
+        .eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['voucher', id] })
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      queryClient.invalidateQueries({ queryKey: ['pending-collections'] })
+      alert('Collection moved to Manager for approval!')
+    },
+    onError: (err: any) => alert(err.message || 'Failed to move to Manager')
+  })
 
   const { data: voucher, isLoading } = useQuery({
     queryKey: ['voucher', id],
@@ -63,7 +81,17 @@ export default function CollectionVoucher() {
           <p className="text-slate-500 text-xs font-mono mt-0.5">{voucherCode}</p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {voucher.status === 'Draft' && (
+            <button
+              onClick={() => moveToManager.mutate()}
+              disabled={moveToManager.isPending}
+              className="bg-sky-600 hover:bg-sky-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center shadow-xs disabled:opacity-50"
+            >
+              <Send size={14} className="mr-1.5" />
+              {moveToManager.isPending ? 'Moving...' : 'Move to Manager'}
+            </button>
+          )}
           {/* WhatsApp Direct Dispatch */}
           {voucher.customers?.mobile_number && (
             <a
@@ -143,6 +171,11 @@ export default function CollectionVoucher() {
           <div className="text-right">
             <span className="text-xs text-slate-500 font-semibold block uppercase">Payment Mode</span>
             <span className="text-sm font-bold text-slate-800">{voucher.payment_mode}</span>
+            {voucher.payment_mode === 'Split' && (
+              <p className="text-[11px] font-mono text-purple-700 font-semibold mt-0.5">
+                Cash: ₹{(voucher.cash_amount || 0).toLocaleString()} + UPI: ₹{(voucher.upi_amount || 0).toLocaleString()}
+              </p>
+            )}
             {voucher.utr_number && <p className="text-[10px] text-slate-500 font-mono mt-0.5">Ref: {voucher.utr_number}</p>}
           </div>
         </div>
@@ -176,6 +209,7 @@ export default function CollectionVoucher() {
           <div className="flex items-center">
             <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
               voucher.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' :
+              voucher.status === 'Draft' ? 'bg-sky-100 text-sky-800' :
               voucher.status === 'Pending Approval' ? 'bg-amber-100 text-amber-800' :
               'bg-rose-100 text-rose-800'
             }`}>

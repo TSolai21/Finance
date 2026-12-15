@@ -394,7 +394,9 @@ export default function Reports() {
         loanNumber: ln.loan_id || 'N/A',
         loanType: ln.loan_products?.name || ln.loan_products?.type || 'Micro Finance',
         amount: c.amount || 0,
-        paymentMode: c.payment_mode || 'Cash',
+        paymentMode: c.payment_mode === 'Split'
+          ? `Split (Cash ₹${c.cash_amount || 0} + UPI ₹${c.upi_amount || 0})`
+          : (c.payment_mode || 'Cash'),
         utrNumber: c.utr_number || (c.payment_mode === 'Cash' ? 'Cash' : '—'),
         status: c.status || 'Approved',
         centerName: cust.centers?.name || 'Center',
@@ -466,8 +468,16 @@ export default function Reports() {
 
     // Live daily balance calculation from actual collections & loans if no end-of-day record exists
     const dayCols = (collections || []).filter(c => c.status === 'Approved' && c.created_at?.startsWith(reportDate))
-    const dayCash = dayCols.filter(c => c.payment_mode === 'Cash').reduce((sum, c) => sum + (c.amount || 0), 0)
-    const dayDigital = dayCols.filter(c => c.payment_mode !== 'Cash').reduce((sum, c) => sum + (c.amount || 0), 0)
+    const dayCash = dayCols.reduce((sum, c) => {
+      if (c.payment_mode === 'Cash') return sum + (c.amount || 0)
+      if (c.payment_mode === 'Split') return sum + (c.cash_amount || 0)
+      return sum
+    }, 0)
+    const dayDigital = dayCols.reduce((sum, c) => {
+      if (c.payment_mode === 'UPI' || c.payment_mode === 'Bank Transfer') return sum + (c.amount || 0)
+      if (c.payment_mode === 'Split') return sum + (c.upi_amount || 0)
+      return sum
+    }, 0)
     const dayDisbursements = (loans || []).filter(l => l.status === 'Active' && (l.disbursement_date === reportDate || l.created_at?.startsWith(reportDate)))
     const dayDisbursedAmount = dayDisbursements.reduce((sum, l) => sum + (l.principal_amount || 0), 0)
 

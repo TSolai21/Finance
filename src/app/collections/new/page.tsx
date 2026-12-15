@@ -27,7 +27,9 @@ interface CenterClientRow {
   mobileNumber: string
   dueAmount: number
   collectedAmount: number
-  paymentMode: 'Cash' | 'UPI'
+  paymentMode: 'Cash' | 'UPI' | 'Split'
+  cashAmount: number
+  upiAmount: number
   utrNumber: string
   status: 'Collected' | 'Not Collected'
   attendance: 'Present' | 'Absent'
@@ -49,7 +51,9 @@ export default function CollectionForm() {
 
   // Single Entry details
   const [amount, setAmount] = useState('')
-  const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI' | 'Bank Transfer'>('Cash')
+  const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI' | 'Bank Transfer' | 'Split'>('Cash')
+  const [splitCashAmount, setSplitCashAmount] = useState('')
+  const [splitUpiAmount, setSplitUpiAmount] = useState('')
   const [utrNumber, setUtrNumber] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -151,6 +155,8 @@ export default function CollectionForm() {
         dueAmount: due,
         collectedAmount: due, // Default to due amount for fast entry
         paymentMode: 'Cash',
+        cashAmount: due,
+        upiAmount: 0,
         utrNumber: '',
         status: 'Collected',
         attendance: 'Present'
@@ -204,8 +210,11 @@ export default function CollectionForm() {
         collectedCount++
         if (row.paymentMode === 'Cash') {
           totalCash += row.collectedAmount
-        } else {
+        } else if (row.paymentMode === 'UPI') {
           totalUpi += row.collectedAmount
+        } else {
+          totalCash += row.cashAmount || 0
+          totalUpi += row.upiAmount || 0
         }
       } else {
         pendingCount++
@@ -221,7 +230,14 @@ export default function CollectionForm() {
   }, [denominations])
 
   // Expected Cash Total based on mode
-  const targetCashAmount = entryMode === 'center-bulk' ? bulkTotals.totalCash : (paymentMode === 'Cash' ? parseFloat(amount || '0') : 0)
+  const targetCashAmount =
+    entryMode === 'center-bulk'
+      ? bulkTotals.totalCash
+      : paymentMode === 'Cash'
+      ? parseFloat(amount || '0')
+      : paymentMode === 'Split'
+      ? parseFloat(splitCashAmount || '0')
+      : 0
 
   // Update Denomination Count
   const handleDenomChange = (val: number, countStr: string) => {
@@ -268,10 +284,18 @@ export default function CollectionForm() {
         throw new Error('Please enter collection amounts for at least one client.')
       }
 
-      // Check UPI UTR numbers
+      // Check UPI UTR numbers & Split breakdown
       for (const row of activeCollectedRows) {
-        if (row.paymentMode === 'UPI' && !row.utrNumber.trim()) {
+        if ((row.paymentMode === 'UPI' || row.paymentMode === 'Split') && !row.utrNumber.trim()) {
           throw new Error(`Please enter the UPI UTR / Transaction number for client ${row.customerName} (${row.clientNumber}).`)
+        }
+        if (row.paymentMode === 'Split') {
+          if (row.cashAmount <= 0 || row.upiAmount <= 0) {
+            throw new Error(`For Split payment on ${row.customerName}, both Cash and UPI amounts must be greater than ₹0.`)
+          }
+          if (Math.round((row.cashAmount + row.upiAmount) * 100) !== Math.round(row.collectedAmount * 100)) {
+            throw new Error(`Split mismatch for ${row.customerName}: Cash (₹${row.cashAmount}) + UPI (₹${row.upiAmount}) must equal Collected (₹${row.collectedAmount}).`)
+          }
         }
       }
 
@@ -284,17 +308,23 @@ export default function CollectionForm() {
 
       const todayDate = new Date().toISOString().slice(0, 10)
       const voucherTimestamp = todayDate.replace(/-/g, '')
-      const insertPayloads = activeCollectedRows.map((row, idx) => ({
-        loan_id: row.loanId,
-        customer_id: row.customerId,
-        amount: row.collectedAmount,
-        payment_mode: row.paymentMode,
-        utr_number: row.paymentMode === 'UPI' ? row.utrNumber.trim() : null,
-        voucher_number: `VCH-${voucherTimestamp}-${Math.floor(1000 + idx * 10 + Math.random() * 9)}`,
-        denominations: row.paymentMode === 'Cash' ? denominations : null,
-        collected_by: user?.id || null,
-        status: 'Pending Approval' // Maker-Checker gate
-      }))
+      const insertPayloads = activeCollectedRows.map((row, idx) => {
+        const rowCash = row.paymentMode === 'Cash' ? row.collectedAmount : row.paymentMode === 'Split' ? row.cashAmount : 0
+        const rowUpi = row.paymentMode === 'UPI' ? row.collectedAmount : row.paymentMode === 'Split' ? row.upiAmount : 0
+        return {
+          loan_id: row.loanId,
+          customer_id: row.customerId,
+          amount: row.collectedAmount,
+          payment_mode: row.paymentMode,
+          cash_amount: rowCash,
+          upi_amount: rowUpi,
+          utr_number: (row.paymentMode === 'UPI' || row.paymentMode === 'Split') ? row.utrNumber.trim() : null,
+          voucher_number: `VCH-${voucherTimestamp}-${Math.floor(1000 + idx * 10 + Math.random() * 9)}`,
+          denominations: rowCash > 0 ? denominations : null,
+          collected_by: user?.id || null,
+          status: 'Draft' // Saved as Draft first; Agent explicitly clicks "Move to Manager" when ready
+        }
+      })
 
       const { data, error } = await supabase.from('collections').insert(insertPayloads).select()
       if (error) throw error
@@ -319,7 +349,7 @@ export default function CollectionForm() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       queryClient.invalidateQueries({ queryKey: ['pending-collections'] })
-      alert(`Success! Successfully recorded collections for ${data.length} clients in this center. Submitted for Manager approval.`)
+      alert(`Saved ${data.length} center collections as Draft! Go to Collections and click "Move to Manager" when ready to submit for approval.`)
       router.push('/collections')
     },
     onError: (err: any) => {
@@ -335,8 +365,20 @@ export default function CollectionForm() {
       const numAmount = parseFloat(amount)
       if (!numAmount || numAmount <= 0) throw new Error('Please enter a valid collection amount.')
 
-      if (paymentMode === 'Cash' && cashDenominationTotal !== numAmount) {
-        throw new Error(`Denomination tally (₹${cashDenominationTotal}) must match Collection Amount (₹${numAmount}).`)
+      const cAmt = paymentMode === 'Cash' ? numAmount : paymentMode === 'Split' ? (parseFloat(splitCashAmount) || 0) : 0
+      const uAmt = (paymentMode === 'UPI' || paymentMode === 'Bank Transfer') ? numAmount : paymentMode === 'Split' ? (parseFloat(splitUpiAmount) || 0) : 0
+
+      if (paymentMode === 'Split') {
+        if (cAmt <= 0 || uAmt <= 0) {
+          throw new Error('For Split payment, both Cash and UPI amounts must be greater than ₹0.')
+        }
+        if (Math.round((cAmt + uAmt) * 100) !== Math.round(numAmount * 100)) {
+          throw new Error(`Split mismatch: Cash (₹${cAmt}) + UPI (₹${uAmt}) must equal Total Collection (₹${numAmount}).`)
+        }
+      }
+
+      if (cAmt > 0 && cashDenominationTotal !== cAmt) {
+        throw new Error(`Denomination tally (₹${cashDenominationTotal}) must match Cash Amount (₹${cAmt}).`)
       }
 
       if (paymentMode !== 'Cash' && !utrNumber.trim()) {
@@ -352,13 +394,15 @@ export default function CollectionForm() {
           customer_id: currentLoan?.customer_id,
           amount: numAmount,
           payment_mode: paymentMode,
+          cash_amount: cAmt,
+          upi_amount: uAmt,
           utr_number: utrNumber || null,
           voucher_number: voucherCode,
-          denominations: paymentMode === 'Cash' ? denominations : null,
+          denominations: cAmt > 0 ? denominations : null,
           principal_component: singlePaymentType === 'Part-Payment' ? numAmount : 0,
           interest_component: singlePaymentType === 'EMI / Interest' && (currentLoan as any)?.loan_products?.type === 'Monthly Interest' ? numAmount : 0,
           collected_by: user?.id || null,
-          status: 'Pending Approval'
+          status: 'Draft' // Saved as Draft first; Agent clicks "Move to Manager" when ready
         })
         .select()
         .single()
@@ -392,20 +436,20 @@ export default function CollectionForm() {
         
         <div className="flex-1 overflow-y-auto touch-scroll px-4 sm:px-8 pb-12">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between sticky top-0 bg-slate-50/95 backdrop-blur-sm pt-4 pb-4 z-20 border-b border-slate-200/60 mb-6 gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between sticky top-0 bg-slate-50/95 backdrop-blur-sm pt-3 pb-3 z-20 border-b border-slate-200/60 mb-4 gap-2.5">
             <div>
-              <div className="flex items-center space-x-3">
-                <h1 className="text-xl font-black text-slate-800">Field Collection Entry</h1>
-                <span className="bg-indigo-100 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded border border-indigo-200 shrink-0">
+              <div className="flex items-center space-x-2.5">
+                <h1 className="text-lg sm:text-xl font-black text-slate-800">Field Collection Entry</h1>
+                <span className="bg-indigo-100 text-indigo-800 text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded border border-indigo-200 shrink-0">
                   RO Field Module
                 </span>
               </div>
-              <p className="text-slate-500 text-xs mt-0.5">Enter meeting collections across center clients in a single page</p>
+              <p className="text-slate-500 text-[11px] sm:text-xs mt-0.5">Enter meeting collections across center clients in a single page</p>
             </div>
 
             {/* Entry Mode Switcher */}
-            <div className="flex items-center space-x-2">
-              <div className="bg-slate-200/80 p-1 rounded-xl flex items-center text-xs font-bold">
+            <div className="flex items-center justify-between sm:justify-end space-x-2">
+              <div className="bg-slate-200/80 p-1 rounded-xl flex items-center text-[11px] sm:text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setEntryMode('center-bulk')}
@@ -549,7 +593,142 @@ export default function CollectionForm() {
                       {selectedCenterId ? 'No active loan accounts found for this center.' : 'Please select a Center above to display all assigned borrowers.'}
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                    {/* Mobile & Tablet Card View (< lg) */}
+                    <div className="divide-y divide-slate-100 lg:hidden">
+                      {clientRows.map((row, idx) => (
+                        <div key={row.loanId} className={`p-4 space-y-3 ${row.status === 'Not Collected' ? 'bg-slate-50/70 opacity-70' : 'bg-white'}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center space-x-2">
+                                <span className="font-mono text-[10px] text-slate-400 font-bold">#{idx + 1}</span>
+                                <p className="font-bold text-slate-900 text-sm truncate">{row.customerName}</p>
+                              </div>
+                              <div className="flex items-center space-x-1.5 mt-0.5 text-[11px] font-mono">
+                                <span className="text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">{row.clientNumber}</span>
+                                <span className="text-slate-600 font-bold">{row.loanNumber}</span>
+                                <span className="text-slate-400">• Due: ₹{row.dueAmount.toLocaleString()}</span>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => updateRow(idx, {
+                                status: row.status === 'Collected' ? 'Not Collected' : 'Collected',
+                                collectedAmount: row.status === 'Collected' ? 0 : row.dueAmount
+                              })}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                                row.status === 'Collected' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {row.status === 'Collected' ? '✓ Collected' : '✕ Skip'}
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5 items-end">
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Collected (₹)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={row.collectedAmount || ''}
+                                onChange={e => updateRow(idx, { collectedAmount: parseFloat(e.target.value) || 0 })}
+                                disabled={row.status === 'Not Collected'}
+                                className="w-full font-mono font-black text-sm px-3 py-2 rounded-lg border border-slate-300 focus:border-indigo-600 outline-none bg-white text-slate-800"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Attendance</label>
+                              <button
+                                type="button"
+                                onClick={() => updateRow(idx, { attendance: row.attendance === 'Present' ? 'Absent' : 'Present' })}
+                                className={`w-full py-2 rounded-lg text-xs font-bold border ${
+                                  row.attendance === 'Present'
+                                    ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}
+                              >
+                                {row.attendance === 'Present' ? '✓ Present' : '✕ Absent'}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                              <button
+                                type="button"
+                                onClick={() => updateRow(idx, { paymentMode: 'Cash', cashAmount: row.collectedAmount, upiAmount: 0 })}
+                                className={`py-1.5 text-xs font-bold rounded-lg ${row.paymentMode === 'Cash' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500'}`}
+                              >
+                                Cash
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateRow(idx, { paymentMode: 'UPI', cashAmount: 0, upiAmount: row.collectedAmount })}
+                                className={`py-1.5 text-xs font-bold rounded-lg ${row.paymentMode === 'UPI' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'}`}
+                              >
+                                UPI
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const halfCash = Math.round(row.collectedAmount * 0.8)
+                                  const halfUpi = Math.max(0, row.collectedAmount - halfCash)
+                                  updateRow(idx, { paymentMode: 'Split', cashAmount: halfCash, upiAmount: halfUpi })
+                                }}
+                                className={`py-1.5 text-xs font-bold rounded-lg ${row.paymentMode === 'Split' ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500'}`}
+                              >
+                                Split
+                              </button>
+                            </div>
+
+                            {row.paymentMode === 'Split' && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <span className="text-[10px] text-emerald-700 font-bold block mb-0.5">Cash ₹</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={row.cashAmount || ''}
+                                    onChange={e => {
+                                      const c = parseFloat(e.target.value) || 0
+                                      updateRow(idx, { cashAmount: c, collectedAmount: c + (row.upiAmount || 0) })
+                                    }}
+                                    className="w-full text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50/40 outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <span className="text-[10px] text-indigo-700 font-bold block mb-0.5">UPI ₹</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={row.upiAmount || ''}
+                                    onChange={e => {
+                                      const u = parseFloat(e.target.value) || 0
+                                      updateRow(idx, { upiAmount: u, collectedAmount: (row.cashAmount || 0) + u })
+                                    }}
+                                    className="w-full text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50/40 outline-none"
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {(row.paymentMode === 'UPI' || row.paymentMode === 'Split') && (
+                              <input
+                                type="text"
+                                value={row.utrNumber}
+                                onChange={e => updateRow(idx, { utrNumber: e.target.value })}
+                                placeholder="Enter UPI UTR / Transaction #"
+                                className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-indigo-300 focus:border-indigo-600 outline-none bg-indigo-50/30"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table View (>= lg) */}
+                    <div className="hidden lg:block overflow-x-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
                           <tr>
@@ -587,29 +766,74 @@ export default function CollectionForm() {
                                 />
                               </td>
                               <td className="px-4 py-3">
-                                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => updateRow(idx, { paymentMode: 'Cash' })}
-                                    className={`px-2 py-1 text-[11px] font-bold rounded-md transition-all ${
-                                      row.paymentMode === 'Cash' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500'
-                                    }`}
-                                  >
-                                    Cash
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => updateRow(idx, { paymentMode: 'UPI' })}
-                                    className={`px-2 py-1 text-[11px] font-bold rounded-md transition-all ${
-                                      row.paymentMode === 'UPI' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'
-                                    }`}
-                                  >
-                                    UPI
-                                  </button>
+                                <div className="space-y-1.5">
+                                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => updateRow(idx, { paymentMode: 'Cash', cashAmount: row.collectedAmount, upiAmount: 0 })}
+                                      className={`px-2 py-1 text-[11px] font-bold rounded-md transition-all ${
+                                        row.paymentMode === 'Cash' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500'
+                                      }`}
+                                    >
+                                      Cash
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateRow(idx, { paymentMode: 'UPI', cashAmount: 0, upiAmount: row.collectedAmount })}
+                                      className={`px-2 py-1 text-[11px] font-bold rounded-md transition-all ${
+                                        row.paymentMode === 'UPI' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'
+                                      }`}
+                                    >
+                                      UPI
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const halfCash = Math.round(row.collectedAmount * 0.8)
+                                        const halfUpi = Math.max(0, row.collectedAmount - halfCash)
+                                        updateRow(idx, { paymentMode: 'Split', cashAmount: halfCash, upiAmount: halfUpi })
+                                      }}
+                                      className={`px-2 py-1 text-[11px] font-bold rounded-md transition-all ${
+                                        row.paymentMode === 'Split' ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500'
+                                      }`}
+                                    >
+                                      Split
+                                    </button>
+                                  </div>
+                                  {row.paymentMode === 'Split' && (
+                                    <div className="flex items-center space-x-1.5">
+                                      <div className="w-20">
+                                        <span className="text-[9px] text-emerald-700 font-bold block">Cash ₹</span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          value={row.cashAmount || ''}
+                                          onChange={e => {
+                                            const c = parseFloat(e.target.value) || 0
+                                            updateRow(idx, { cashAmount: c, collectedAmount: c + (row.upiAmount || 0) })
+                                          }}
+                                          className="w-full text-[11px] font-mono font-bold px-1.5 py-1 rounded border border-emerald-300 bg-emerald-50/40 outline-none"
+                                        />
+                                      </div>
+                                      <div className="w-20">
+                                        <span className="text-[9px] text-indigo-700 font-bold block">UPI ₹</span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          value={row.upiAmount || ''}
+                                          onChange={e => {
+                                            const u = parseFloat(e.target.value) || 0
+                                            updateRow(idx, { upiAmount: u, collectedAmount: (row.cashAmount || 0) + u })
+                                          }}
+                                          className="w-full text-[11px] font-mono font-bold px-1.5 py-1 rounded border border-indigo-300 bg-indigo-50/40 outline-none"
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                {row.paymentMode === 'UPI' ? (
+                                {(row.paymentMode === 'UPI' || row.paymentMode === 'Split') ? (
                                   <input
                                     type="text"
                                     value={row.utrNumber}
@@ -657,6 +881,7 @@ export default function CollectionForm() {
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
 
                   {/* Center Financial Summary Footer */}
@@ -822,36 +1047,87 @@ export default function CollectionForm() {
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1.5">Payment Mode</label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(['Cash', 'UPI', 'Bank Transfer'] as const).map(mode => (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {(['Cash', 'UPI', 'Bank Transfer', 'Split'] as const).map(mode => (
                           <button
                             key={mode}
                             type="button"
-                            onClick={() => setPaymentMode(mode)}
-                            className={`py-2 px-3 rounded-lg text-xs font-bold border-2 transition-all ${
+                            onClick={() => {
+                              setPaymentMode(mode)
+                              if (mode === 'Split') {
+                                const tot = parseFloat(amount || '0')
+                                if (tot > 0 && !splitCashAmount && !splitUpiAmount) {
+                                  const defaultCash = Math.round(tot * 0.8)
+                                  setSplitCashAmount(String(defaultCash))
+                                  setSplitUpiAmount(String(Math.max(0, tot - defaultCash)))
+                                }
+                              }
+                            }}
+                            className={`py-2 px-2.5 rounded-lg text-xs font-bold border-2 transition-all ${
                               paymentMode === mode
                                 ? 'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-xs'
                                 : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                             }`}
                           >
-                            {mode}
+                            {mode === 'Split' ? 'Split (Cash+UPI)' : mode}
                           </button>
                         ))}
                       </div>
                     </div>
                   </div>
 
-                  {paymentMode === 'Cash' && (
+                  {paymentMode === 'Split' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 p-4 bg-purple-50/70 border border-purple-200 rounded-xl">
+                      <div>
+                        <label className="block text-xs font-bold text-emerald-900 mb-1">Cash Portion (₹) *</label>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={splitCashAmount}
+                          onChange={e => {
+                            const cVal = e.target.value
+                            setSplitCashAmount(cVal)
+                            const sum = (parseFloat(cVal) || 0) + (parseFloat(splitUpiAmount) || 0)
+                            if (sum > 0) setAmount(String(sum))
+                          }}
+                          placeholder="e.g. 400"
+                          className="w-full rounded-lg border border-emerald-300 bg-white px-3.5 py-2 text-sm font-black text-emerald-800 outline-none focus:border-emerald-600 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-indigo-900 mb-1">UPI Portion (₹) *</label>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={splitUpiAmount}
+                          onChange={e => {
+                            const uVal = e.target.value
+                            setSplitUpiAmount(uVal)
+                            const sum = (parseFloat(splitCashAmount) || 0) + (parseFloat(uVal) || 0)
+                            if (sum > 0) setAmount(String(sum))
+                          }}
+                          placeholder="e.g. 100"
+                          className="w-full rounded-lg border border-indigo-300 bg-white px-3.5 py-2 text-sm font-black text-indigo-800 outline-none focus:border-indigo-600 font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {(paymentMode === 'Cash' || paymentMode === 'Split') && (
                     <div className="mt-6 pt-5 border-t border-slate-100">
                       <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center space-x-2">
                           <Banknote size={18} className="text-emerald-600" />
-                          <span className="text-xs font-bold text-slate-800">Cash Denomination Breakdown</span>
+                          <span className="text-xs font-bold text-slate-800">
+                            Cash Denomination Breakdown {paymentMode === 'Split' ? '(Cash Portion Only)' : ''}
+                          </span>
                         </div>
                         <div className="text-xs font-mono">
-                          Tally: <strong className={cashDenominationTotal === parseFloat(amount || '0') ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+                          Tally: <strong className={cashDenominationTotal === targetCashAmount ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
                             ₹{cashDenominationTotal.toLocaleString()}
-                          </strong> / ₹{parseFloat(amount || '0').toLocaleString()}
+                          </strong> / ₹{targetCashAmount.toLocaleString()}
                         </div>
                       </div>
 
@@ -893,23 +1169,23 @@ export default function CollectionForm() {
             )}
 
             {/* Actions */}
-            <div className="flex items-center justify-end space-x-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:space-x-3 pt-2">
               <button
                 type="button"
                 onClick={() => router.push('/collections')}
-                className="px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                className="px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors text-center"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitCenterBulkCollections.isPending || createSingleCollection.isPending}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-xl text-sm font-bold shadow-md shadow-indigo-200 transition-all active:scale-95 flex items-center disabled:opacity-70"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-8 py-3 rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-indigo-200 transition-all active:scale-95 flex items-center justify-center disabled:opacity-70"
               >
                 <Save size={16} className="mr-2" />
                 {entryMode === 'center-bulk'
-                  ? `Submit ${bulkTotals.collectedCount} Center Collections (₹${bulkTotals.totalCollected.toLocaleString()})`
-                  : 'Generate Voucher & Submit for Approval'}
+                  ? `Save ${bulkTotals.collectedCount} Drafts (₹${bulkTotals.totalCollected.toLocaleString()}) — Move to Manager Later`
+                  : 'Save Voucher as Draft (Move to Manager Later)'}
               </button>
             </div>
           </form>

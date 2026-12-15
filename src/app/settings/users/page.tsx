@@ -192,7 +192,10 @@ export default function UserManagement() {
           <div className="relative max-w-md">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input 
-              type="text" 
+              type="search"
+              name="user-table-search"
+              autoComplete="off"
+              data-lpignore="true"
               placeholder="Search by name or role..." 
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
@@ -327,14 +330,16 @@ export default function UserManagement() {
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
             <h3 className="text-lg font-bold text-slate-800 mb-4">{editingUser ? 'Edit User' : 'Add New User'}</h3>
             
-            <div className="space-y-4">
+            <form autoComplete="off" onSubmit={e => e.preventDefault()} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
                 <input 
                   type="text" 
+                  name="new-staff-name"
+                  autoComplete="off"
                   value={formData.full_name}
                   onChange={e => setFormData({...formData, full_name: e.target.value})}
                   className="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
@@ -348,6 +353,9 @@ export default function UserManagement() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
                     <input 
                       type="email" 
+                      name="new-staff-email"
+                      autoComplete="off"
+                      data-lpignore="true"
                       value={formData.email}
                       onChange={e => setFormData({...formData, email: e.target.value})}
                       className="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
@@ -359,6 +367,9 @@ export default function UserManagement() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
                     <input 
                       type="password" 
+                      name="new-staff-password"
+                      autoComplete="new-password"
+                      data-lpignore="true"
                       value={formData.password}
                       onChange={e => setFormData({...formData, password: e.target.value})}
                       className="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
@@ -416,7 +427,7 @@ export default function UserManagement() {
                   />
                 </div>
               )}
-            </div>
+            </form>
 
             <div className="flex justify-end space-x-3 mt-6">
               <button 

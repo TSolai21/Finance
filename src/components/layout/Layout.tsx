@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import {
   Activity,
@@ -10,13 +10,11 @@ import {
   CreditCard,
   Menu,
   Bell,
-  Search,
   Home,
   Settings,
   CheckCircle2,
   LogOut,
   PlusCircle,
-  X,
   DollarSign,
   User,
   Building
@@ -28,12 +26,8 @@ import { BrandLogo } from '@/components/ui/BrandLogo'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState<{ customers: any[]; loans: any[] } | null>(null)
-  const [isSearching, setIsSearching] = useState(false)
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
   
-  const router = useRouter()
   const pathname = usePathname()
   const signOut = useAppStore(state => state.signOut)
   const user = useAppStore(state => state.user)
@@ -56,40 +50,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       setProfile(profile)
     }
   }, [profile, setProfile])
-
-  // Global search handler
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults(null)
-      return
-    }
-
-    const timer = setTimeout(async () => {
-      setIsSearching(true)
-      const q = searchQuery.trim()
-
-      const [custRes, loanRes] = await Promise.all([
-        supabase
-          .from('customers')
-          .select('id, client_id, full_name, mobile_number, photo_url, status')
-          .or(`full_name.ilike.%${q}%,client_id.ilike.%${q}%,mobile_number.ilike.%${q}%`)
-          .limit(5),
-        supabase
-          .from('loans')
-          .select('id, loan_id, principal_amount, status, customers(full_name, client_id)')
-          .ilike('loan_id', `%${q}%`)
-          .limit(5)
-      ])
-
-      setSearchResults({
-        customers: custRes.data || [],
-        loans: loanRes.data || []
-      })
-      setIsSearching(false)
-    }, 250)
-
-    return () => clearTimeout(timer)
-  }, [searchQuery])
 
   return (
     <div className="flex h-screen bg-slate-50 text-slate-900 font-sans overflow-hidden">
@@ -159,94 +119,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* Global Search Input */}
-          <div className="relative flex-1 max-w-xs md:max-w-md mx-2.5 md:mx-4">
-            <div className="flex items-center bg-slate-100/90 rounded-full px-3 py-1.5 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:bg-white transition-all border border-slate-200/60 shadow-xs">
-              <Search size={15} className="text-slate-400 mr-2 shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search Client ID, Loan ID, or Name..."
-                className="bg-transparent border-none outline-none w-full text-xs md:text-sm text-slate-800 placeholder:text-slate-400"
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-600 p-0.5 active:scale-90">
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            {/* Search Dropdown Results */}
-            {searchQuery.trim() && (
-              <div className="absolute top-12 left-0 right-0 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50 p-2.5 max-h-96 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
-                {isSearching ? (
-                  <div className="p-4 text-center text-xs text-slate-400 font-medium">Searching...</div>
-                ) : (
-                  <>
-                    <div className="mb-2">
-                      <p className="text-[10px] uppercase font-bold text-slate-400 px-3 py-1 tracking-wider">Customers</p>
-                      {searchResults?.customers.length ? (
-                        searchResults.customers.map(c => (
-                          <div
-                            key={c.id}
-                            onClick={() => {
-                              router.push(`/customers/${c.id}`)
-                              setSearchQuery('')
-                            }}
-                            className="px-3 py-2 hover:bg-indigo-50/70 active:bg-indigo-100 rounded-xl cursor-pointer flex justify-between items-center transition-colors active-press"
-                          >
-                            <div className="flex items-center space-x-2.5 min-w-0">
-                              {c.photo_url ? (
-                                <img src={c.photo_url} alt={c.full_name} className="w-8 h-8 rounded-full object-cover border border-indigo-200 shrink-0" />
-                              ) : (
-                                <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs shrink-0">
-                                  {c.full_name?.charAt(0) || 'C'}
-                                </div>
-                              )}
-                              <div className="truncate">
-                                <span className="font-semibold text-slate-800 text-xs md:text-sm block truncate">{c.full_name}</span>
-                                <span className="text-[10px] text-slate-400 font-mono">{c.mobile_number}</span>
-                              </div>
-                            </div>
-                            <span className="text-xs font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 shrink-0 ml-2">
-                              {c.client_id}
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-400 px-3 py-1">No matching customers</p>
-                      )}
-                    </div>
-
-                    <div className="border-t border-slate-100 pt-2">
-                      <p className="text-[10px] uppercase font-bold text-slate-400 px-3 py-1 tracking-wider">Loans</p>
-                      {searchResults?.loans.length ? (
-                        searchResults.loans.map(l => (
-                          <div
-                            key={l.id}
-                            onClick={() => {
-                              router.push(`/loans/${l.id}`)
-                              setSearchQuery('')
-                            }}
-                            className="px-3 py-2.5 hover:bg-indigo-50/70 active:bg-indigo-100 rounded-xl cursor-pointer flex justify-between items-center transition-colors active-press"
-                          >
-                            <div>
-                              <span className="font-bold text-slate-800 text-xs md:text-sm font-mono text-indigo-700">{l.loan_id}</span>
-                              <span className="text-xs text-slate-500 ml-2 font-medium">({(l.customers as any)?.full_name})</span>
-                            </div>
-                            <span className="text-xs font-bold text-slate-800">₹{l.principal_amount?.toLocaleString()}</span>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-400 px-3 py-1">No matching loans</p>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+          <div className="hidden md:block flex-1" />
           
           {/* Header Profile Actions */}
           <div className="flex items-center space-x-2">
@@ -294,7 +167,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Profile Modal (Bottom Sheet style on Mobile) */}
         {isProfileModalOpen && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setIsProfileModalOpen(false)}>
-            <div className="w-full sm:w-[400px] bg-white rounded-t-[32px] sm:rounded-[32px] p-6 pb-8 animate-in slide-in-from-bottom-10 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="w-full sm:w-[400px] bg-white rounded-t-[32px] sm:rounded-[32px] p-6 pb-8 max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom-10 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 shadow-2xl" onClick={e => e.stopPropagation()}>
               <div className="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mb-8 sm:hidden" />
               
               <div className="flex flex-col items-center">
@@ -317,8 +190,45 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   </span>
                 </div>
                 
+                {/* Mobile Quick Navigation Grid */}
+                <div className="w-full mt-6 md:hidden">
+                  <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-2.5 text-center">Quick Menu</p>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <Link href="/collections" onClick={() => setIsProfileModalOpen(false)} className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press">
+                      <CreditCard size={18} className="text-indigo-600 mb-1" />
+                      <span>Collections</span>
+                    </Link>
+                    <Link href="/reports" onClick={() => setIsProfileModalOpen(false)} className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press">
+                      <Activity size={18} className="text-indigo-600 mb-1" />
+                      <span>Reports</span>
+                    </Link>
+                    {(role === 'Manager' || role === 'Admin') && (
+                      <>
+                        <Link href="/cash-management" onClick={() => setIsProfileModalOpen(false)} className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press">
+                          <DollarSign size={18} className="text-emerald-600 mb-1" />
+                          <span>Cash Desk</span>
+                        </Link>
+                        <Link href="/approvals" onClick={() => setIsProfileModalOpen(false)} className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press">
+                          <CheckCircle2 size={18} className="text-amber-600 mb-1" />
+                          <span>Approvals</span>
+                        </Link>
+                        <Link href="/settings/branches" onClick={() => setIsProfileModalOpen(false)} className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press">
+                          <Building size={18} className="text-blue-600 mb-1" />
+                          <span>Centers</span>
+                        </Link>
+                      </>
+                    )}
+                    {role === 'Admin' && (
+                      <Link href="/settings" onClick={() => setIsProfileModalOpen(false)} className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press">
+                        <Settings size={18} className="text-slate-700 mb-1" />
+                        <span>Settings</span>
+                      </Link>
+                    )}
+                  </div>
+                </div>
+
                 {/* Action Button */}
-                <div className="w-full mt-8">
+                <div className="w-full mt-6">
                   <button onClick={signOut} className="w-full bg-rose-50 text-rose-600 hover:bg-rose-100 py-4 rounded-2xl flex items-center justify-center font-bold text-sm transition-colors active-press tracking-wide border border-rose-100">
                     <LogOut size={18} className="mr-2 stroke-[2.5]" /> SIGN OUT
                   </button>
