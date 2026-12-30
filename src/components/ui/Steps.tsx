@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonText } from '@/components/ui/ContentLoader'
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -35,14 +36,14 @@ export function Steps({title,reference,stages,summary,confirm,submit,busy,error,
   },[step]);
   const advance=(e: React.FormEvent<HTMLFormElement>)=>{
     e.preventDefault();
-    if (busy) return;
+    if (busy || !reference) return;
     if (final) {submit();return}
     const message=stages[step]?.validate?.();
     if(message){setNotice(message);return}
     go(step+1);
   };
   return <div className="entry-page wizard">
-    <header><h1>{title}</h1><span>{reference}</span>
+    <header><h1>{title}</h1><span>{reference || <SkeletonText label="Generating reference" />}</span>
       <button type="button" aria-label="Close form" disabled={busy} onClick={()=>router.back()}><X size={19}/></button>
     </header>
     <nav aria-label={title+" progress"}>{labels.map((label,i)=>
@@ -64,7 +65,7 @@ export function Steps({title,reference,stages,summary,confirm,submit,busy,error,
       {(error||notice)&&<p role="alert">{error||notice}</p>}
       <footer>
         <button type="button" disabled={busy} onClick={()=>step?go(step-1):router.back()}><ArrowLeft size={16}/>{step?"Back":"Cancel"}</button>
-        <button key={step} type="submit" disabled={busy}>{busy?"Submitting…":final?confirm:step===review?"Continue to submit":"Continue"}<ArrowRight size={17}/></button>
+        <button key={step} type="submit" aria-busy={busy} disabled={busy || !reference}>{busy?"Submitting…":final?confirm:step===review?"Continue to submit":"Continue"}<ArrowRight size={17}/></button>
       </footer>
     </form>
   </div>

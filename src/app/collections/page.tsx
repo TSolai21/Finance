@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Register } from "@/components/ui/Register";
 import { PersonName } from "@/components/ui/Portrait";
 import { Scope } from "@/components/ui/Scope";
@@ -288,16 +289,14 @@ export default function Collections() {
         </div>
       )}
 
-      <Register kind="Collections" search={searchTerm} filter={filterMode}
+      <Register loading={isLoading} kind="Collections" search={searchTerm} filter={filterMode}
         onSearch={value=>{setSearchTerm(value); setCurrentPage(1)}}
         onFilter={value=>{setFilterMode(value); setCurrentPage(1)}}
         count={totalItems} total={filteredCollections.reduce((n,row)=> row.status === "Approved" ? n + Number(row.amount || 0) : n,0)} />
       {/* Content Container */}
       <div className="record-list bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden min-h-[360px]">
         {isLoading ? (
-          <div className="flex items-center justify-center h-[360px]">
-            <div className="animate-spin h-8 w-8 border-4 border-slate-400 border-t-transparent rounded-full"></div>
-          </div>
+          <ContentLoader view="rows" label="Loading collections" />
         ) : filteredCollections && filteredCollections.length > 0 ? (
           <div>
             {/* Native Mobile Cards View (Exact match to screenshot) */}

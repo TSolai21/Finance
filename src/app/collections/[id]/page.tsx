@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { PersonName } from "@/components/ui/Portrait";
 import { useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
@@ -61,7 +62,7 @@ export default function CollectionVoucher() {
     }
   })
 
-  if (isLoading) return <div className="p-8 text-center text-slate-500">Loading payment voucher...</div>
+  if (isLoading) return <ContentLoader view="detail" label="Loading collections details" />
   if (!voucher) return <div className="p-8 text-center text-rose-500">Payment voucher not found.</div>
 
   const voucherCode = `VCH-${new Date(voucher.created_at).toISOString().slice(0, 10).replace(/-/g, '')}-${voucher.id.slice(0, 4).toUpperCase()}`

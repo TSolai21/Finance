@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Portrait } from "@/components/ui/Portrait";
 import { useWorkspace } from "@/store/workspace";
 import { useRef, useState, useMemo, useEffect } from "react";
@@ -104,7 +105,7 @@ export default function CollectionForm() {
   });
 
   // Centers query
-  const { data: centers } = useQuery({
+  const { data: centers, isLoading: loadingCenters } = useQuery({
     queryKey: ["centers-collections"],
     queryFn: async () => {
       const { data } = await supabase
@@ -115,7 +116,7 @@ export default function CollectionForm() {
   });
 
   // Active Loans query with customers and centers
-  const { data: activeLoans } = useQuery({
+  const { data: activeLoans, isLoading: loadingActiveLoans } = useQuery({
     queryKey: ["active-loans-full"],
     queryFn: async () => {
       const { data } = await supabase
@@ -240,7 +241,7 @@ export default function CollectionForm() {
   }, [activeLoans, selectedLoanId]);
 
   // Collections for this loan to calculate demand in Single Mode
-  const { data: pastCollections } = useQuery({
+  const { data: pastCollections, isLoading: loadingPastCollections } = useQuery({
     queryKey: ["loan-collections-count", selectedLoanId],
     queryFn: async () => {
       if (!selectedLoanId) return [];
@@ -617,6 +618,7 @@ export default function CollectionForm() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (
+      (entryMode === "single" && loadingPastCollections) ||
       issue ||
       !(total > 0) ||
       createSingleCollection.isPending ||
@@ -630,6 +632,8 @@ export default function CollectionForm() {
     setFormError(null);
     review.current?.showModal();
   };
+
+  if (loadingCenters || loadingActiveLoans) return <ContentLoader view="form" label="Loading payment options" />
 
   return (
     <div className="entry-page ram-entry">
@@ -1411,7 +1415,8 @@ export default function CollectionForm() {
             {/* SINGLE CLIENT ENTRY MODE */}
             {entryMode === "single" && (
               <>
-                {currentLoan && demandInfo && (
+                {currentLoan && loadingPastCollections && <ContentLoader view="summary" label="Loading payment history" />}
+                {currentLoan && !loadingPastCollections && demandInfo && (
                   <div className="bg-indigo-50/70 p-4 rounded-xl border border-indigo-100">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-indigo-100 pb-2 mb-3">
                       <span className="text-xs font-bold text-indigo-900">
@@ -1682,7 +1687,7 @@ export default function CollectionForm() {
                   createSingleCollection.isPending ||
                   (entryMode === "center-bulk"
                     ? !selectedCenterId || !bulkTotals.collectedCount
-                    : !currentLoan || !(Number(amount) > 0))
+                    : loadingPastCollections || !currentLoan || !(Number(amount) > 0))
                 }
                 className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-8 py-3 rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-indigo-200 transition-all active:scale-95 flex items-center justify-center disabled:opacity-70"
               >

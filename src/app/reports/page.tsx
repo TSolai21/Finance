@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { FocusCard } from "@/components/ui/FocusCard";
 import { Amount } from "@/components/ui/Amount";
 import { useState, useMemo } from 'react'
@@ -88,7 +89,7 @@ export default function Reports() {
   }
 
   // 1. Fetch Customers
-  const { data: customers } = useQuery({
+  const { data: customers, isLoading: loadingCustomers } = useQuery({
     queryKey: ['report-customers'],
     queryFn: async () => {
       const { data } = await supabase
@@ -99,7 +100,7 @@ export default function Reports() {
   })
 
   // 2. Fetch Loans (Scoped to RO / Staff if role === 'Staff')
-  const { data: rawLoans } = useQuery({
+  const { data: rawLoans, isLoading: loadingRawLoans } = useQuery({
     queryKey: ['report-loans'],
     queryFn: async () => {
       const { data } = await supabase
@@ -133,7 +134,7 @@ export default function Reports() {
   }, [rawLoans, isStaff, user?.id, profile?.center_id])
 
   // 3. Fetch Collections (Scoped to RO / Staff if role === 'Staff')
-  const { data: rawCollections } = useQuery({
+  const { data: rawCollections, isLoading: loadingRawCollections } = useQuery({
     queryKey: ['report-collections'],
     queryFn: async () => {
       const { data } = await supabase
@@ -158,7 +159,7 @@ export default function Reports() {
   }, [rawCollections, isStaff, user?.id, profile?.center_id])
 
   // 3b. Fetch MF Attendance Records
-  const { data: attendanceRecords } = useQuery({
+  const { data: attendanceRecords, isLoading: loadingAttendanceRecords } = useQuery({
     queryKey: ['report-mf-attendance'],
     queryFn: async () => {
       const { data } = await supabase
@@ -213,7 +214,7 @@ export default function Reports() {
   }, [attendanceRecords])
 
   // 4. Fetch Profiles / RO Staff
-  const { data: staffList } = useQuery({
+  const { data: staffList, isLoading: loadingStaffList } = useQuery({
     queryKey: ['report-staff'],
     queryFn: async () => {
       const { data } = await supabase.from('profiles').select('id, full_name, role, center_id')
@@ -222,7 +223,7 @@ export default function Reports() {
   })
 
   // 5. Fetch Branch Daily Cash Desk Records from Database
-  const { data: cashDailyRecords } = useQuery({
+  const { data: cashDailyRecords, isLoading: loadingCashDailyRecords } = useQuery({
     queryKey: ['report-cash-daily'],
     queryFn: async () => {
       const { data } = await supabase
@@ -650,6 +651,8 @@ export default function Reports() {
     }
   }
 
+  if (loadingCustomers || loadingRawLoans || loadingRawCollections || loadingAttendanceRecords || loadingStaffList || loadingCashDailyRecords) return <ContentLoader view="dashboard" label="Loading reports" />
+
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
       {/* Header */}
@@ -670,7 +673,7 @@ export default function Reports() {
           />
 
           <details className="relative">
-            <summary className="flex items-center gap-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm"><Download size={16}/>Export</summary>
+            <summary className="flex items-center gap-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm"><Download size={16}/>{isExportingMaster ? "Exporting…" : "Export"}</summary>
             <div className="absolute top-full right-0 mt-2 w-56 bg-white p-2 border border-slate-200 rounded-xl shadow-lg z-40 text-sm">
               <button className="p-3 text-left w-full hover:bg-slate-50" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');handleExportActiveTab()}}>Current report</button>
               {profile?.role==='Admin'&&<button disabled={isExportingMaster} className="p-3 text-left w-full hover:bg-slate-50" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');handleAdminMasterExport()}}>{isExportingMaster?'Exporting…':'All records (Excel)'}</button>}

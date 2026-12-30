@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader, SkeletonText } from '@/components/ui/ContentLoader'
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Steps } from '@/components/ui/Steps'
@@ -57,7 +58,7 @@ export default function LoanForm() {
   const queryClient = useQueryClient()
   const [productType, setProductType] = useState<'Micro Finance' | 'LAP' | 'Monthly Interest'>('Micro Finance')
   const [customerId, setCustomerId] = useState(initialCustomerId)
-  const [cycleInfo, setCycleInfo] = useState<{ cycleNumber: number; nextLoanId: string }>({ cycleNumber: 1, nextLoanId: 'PPRA0001' })
+  const [cycleInfo, setCycleInfo] = useState<{ cycleNumber: number; nextLoanId: string }>({ cycleNumber: 1, nextLoanId: '' })
   const [coApplicantUid, setCoApplicantUid] = useState('')
   const [loanFormError, setLoanFormError] = useState<string | null>(null)
 
@@ -86,7 +87,7 @@ export default function LoanForm() {
   const [propertyPhotoUrl, setPropertyPhotoUrl] = useState('')
 
   // Fetch customers for the dropdown
-  const { data: customers } = useQuery({
+  const { data: customers, isLoading: loadingCustomers } = useQuery({
     queryKey: ['customers'],
     queryFn: async () => {
       const { data } = await supabase.from('customers').select('*').eq('status', 'Active')
@@ -95,7 +96,7 @@ export default function LoanForm() {
   })
 
   // Fetch product master from DB
-  const { data: dbProducts } = useQuery({
+  const { data: dbProducts, isLoading: loadingDbProducts } = useQuery({
     queryKey: ['loan_products'],
     queryFn: async () => {
       const { data } = await supabase.from('loan_products').select('*')
@@ -104,7 +105,7 @@ export default function LoanForm() {
   })
 
   // Fetch Centers for Micro Finance loan selection
-  const { data: centers } = useQuery({
+  const { data: centers, isLoading: loadingCenters } = useQuery({
     queryKey: ['centers'],
     queryFn: async () => {
       const { data } = await supabase.from('centers').select('*, branches(name)').order('name')
@@ -115,6 +116,7 @@ export default function LoanForm() {
   // Whenever customerId or productType changes, calculate next cycle & product-specific loan ID
   useEffect(() => {
     let active = true
+    setCycleInfo(prev => ({...prev, nextLoanId: ""}))
 
     if (!customerId) {
       generateNextLoanId(1, productType).then(nextId => {
@@ -346,6 +348,8 @@ export default function LoanForm() {
           </div>
         </section>)
   const bullet = productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet'
+  if (loadingCustomers || loadingDbProducts || loadingCenters) return <ContentLoader view="form" label="Loading loan options" />
+
   return <Steps title="New loan" reference={cycleInfo.nextLoanId}
     busy={createLoan.isPending} error={loanFormError} clear={()=>setLoanFormError(null)}
     confirm="Submit for approval" submit={()=>createLoan.mutate()}
@@ -382,7 +386,7 @@ export default function LoanForm() {
             <div className="mt-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 flex flex-wrap gap-3 justify-between items-center">
               <span>Customer: <strong className="text-slate-800">{selectedCustomerObj.full_name}</strong></span>
               <span>Nominee: <strong className="text-slate-800">{selectedCustomerObj.nominee_name || 'N/A'} ({selectedCustomerObj.nominee_relationship || 'Relation'})</strong></span>
-              <span>Next Loan Cycle: <strong className="text-indigo-600">Cycle {cycleInfo.cycleNumber} ({cycleInfo.nextLoanId})</strong></span>
+              <span>Next Loan Cycle: {cycleInfo.nextLoanId ? <strong className="text-indigo-600">Cycle {cycleInfo.cycleNumber} ({cycleInfo.nextLoanId})</strong> : <SkeletonText label="Calculating cycle" />}</span>
             </div>
           )}
         <Link className="register-customer" href="/customers/new">+ Register new customer</Link>

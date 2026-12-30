@@ -1,4 +1,5 @@
 "use client";
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { FocusCard } from "@/components/ui/FocusCard";
 import { Portrait } from "@/components/ui/Portrait";
 import { useWorkspace } from "@/store/workspace";
@@ -154,12 +155,7 @@ export default function Dashboard() {
         </button>
       </div>
     );
-  if (!query.data)
-    return (
-      <div role="status" className="p-10 text-center text-slate-600">
-        Loading portfolio…
-      </div>
-    );
+  if (!query.data) return <ContentLoader view="dashboard" label="Loading portfolio" />
   const { loans, entries, centers, waiting } = query.data;
   const scoped = loans.filter(
     (l) => !center || (l.center_id || l.customers?.center_id) === center,

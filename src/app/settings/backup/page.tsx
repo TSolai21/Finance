@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonText } from '@/components/ui/ContentLoader'
 import { useState } from 'react'
 import {
   FileSpreadsheet,
@@ -205,19 +206,19 @@ export default function AdminBackupExport() {
             {/* Live Count Chips */}
             <div className="flex flex-wrap gap-2 pt-2">
               <span className="bg-white/10 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium">
-                👥 {isLoading ? '...' : counts?.customers} Customers
+                👥 {isLoading ? <SkeletonText label="Loading count" /> : counts?.customers} Customers
               </span>
               <span className="bg-white/10 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium">
-                📄 {isLoading ? '...' : counts?.loans} Loans
+                📄 {isLoading ? <SkeletonText label="Loading count" /> : counts?.loans} Loans
               </span>
               <span className="bg-white/10 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium">
-                💳 {isLoading ? '...' : counts?.collections} Vouchers
+                💳 {isLoading ? <SkeletonText label="Loading count" /> : counts?.collections} Vouchers
               </span>
               <span className="bg-white/10 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium">
-                🏢 {isLoading ? '...' : counts?.centers} Centers
+                🏢 {isLoading ? <SkeletonText label="Loading count" /> : counts?.centers} Centers
               </span>
               <span className="bg-white/10 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium">
-                💵 {isLoading ? '...' : counts?.cashDesk} Cash Desks
+                💵 {isLoading ? <SkeletonText label="Loading count" /> : counts?.cashDesk} Cash Desks
               </span>
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -127,6 +128,8 @@ export default function BranchManagement() {
       deleteCenter.mutate(center.id)
     }
   }
+
+  if (loadingBranches || loadingCenters) return <ContentLoader view="list" label="Loading branches and centers" />
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

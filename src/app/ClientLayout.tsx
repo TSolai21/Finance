@@ -1,4 +1,5 @@
 "use client";
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAppStore } from '@/store/appStore'
@@ -34,7 +35,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   }, [user, loading, pathname, router])
 
   if (loading) {
-    return <div className="h-screen flex items-center justify-center bg-slate-50"><div className="animate-spin h-8 w-8 border-4 border-indigo-500 border-t-transparent rounded-full"></div></div>
+    return <ContentLoader view="session" label="Opening RAM Finance" />
   }
 
   if (!user) {
@@ -42,7 +43,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   }
 
   if (pathname === '/login') {
-    return <div className="h-screen bg-slate-50"></div> // Wait for redirect
+    return <ContentLoader view="session" label="Opening RAM Finance" />
   }
 
   return <Layout>{children}</Layout>

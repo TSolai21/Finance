@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Register } from "@/components/ui/Register";
 import { PersonName } from "@/components/ui/Portrait";
 import { useState, useMemo } from 'react'
@@ -200,16 +201,14 @@ export default function Loans() {
         </Link>
       </div>
 
-      <Register kind="Loans" search={searchTerm} filter={filterStatus}
+      <Register loading={isLoading} kind="Loans" search={searchTerm} filter={filterStatus}
         onSearch={value=>{setSearchTerm(value); setCurrentPage(1)}}
         onFilter={value=>{setFilterStatus(value); setCurrentPage(1)}}
         count={totalItems} total={filteredLoans.reduce((n,row)=> n + Number(row.principal_amount || 0),0)} />
       {/* Content Container */}
       <div className="record-list bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden min-h-[360px]">
         {isLoading ? (
-          <div className="flex items-center justify-center h-[360px]">
-            <div className="animate-spin h-8 w-8 border-4 border-slate-400 border-t-transparent rounded-full"></div>
-          </div>
+          <ContentLoader view="rows" label="Loading loans" />
         ) : filteredLoans && filteredLoans.length > 0 ? (
           <div>
             {/* Native Mobile Cards View (Exact match to screenshot) */}

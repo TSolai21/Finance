@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { useQuery } from '@tanstack/react-query'
 import { Activity as ActivityIcon, User } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -30,9 +31,7 @@ export default function ActivityLogs() {
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden min-h-[400px]">
         {isLoading ? (
-          <div className="flex items-center justify-center h-[400px]">
-            <div className="animate-spin h-8 w-8 border-4 border-indigo-500 border-t-transparent rounded-full"></div>
-          </div>
+          <ContentLoader view="rows" label="Loading activity" />
         ) : logs && logs.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

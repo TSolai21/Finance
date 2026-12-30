@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -27,6 +28,7 @@ export default function BranchCashManagement() {
   const [selectedBranchId, setSelectedBranchId] = useState('')
   const [dayEndBlockedModal, setDayEndBlockedModal] = useState(false)
   const [dayEndSuccessModal, setDayEndSuccessModal] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [dayEndClosed, setDayEndClosed] = useState(false)
 
   // Manual/Operational Inputs (Initialized to 0 - loaded dynamically from database)
@@ -39,7 +41,7 @@ export default function BranchCashManagement() {
   const [physicalCashCounted, setPhysicalCashCounted] = useState<number>(0)
 
   // Fetch Branches
-  const { data: branches } = useQuery({
+  const { data: branches, isLoading: loadingBranches } = useQuery({
     queryKey: ['branches-cash'],
     queryFn: async () => {
       const { data } = await supabase.from('branches').select('*')
@@ -48,20 +50,20 @@ export default function BranchCashManagement() {
   })
 
   // Fetch existing recorded daily cash desk record from database for this branch & date
-  const { data: existingCashRecord } = useQuery({
-    queryKey: ['existing-cash-record', selectedDate, selectedBranchId],
+  const activeBranchId = selectedBranchId || branches?.[0]?.id
+  const { data: existingCashRecord, isLoading: loadingExistingCashRecord } = useQuery({
+    queryKey: ['existing-cash-record', selectedDate, activeBranchId],
     queryFn: async () => {
-      const bId = selectedBranchId || branches?.[0]?.id
-      if (!bId) return null
+      if (!activeBranchId) return null
       const { data } = await supabase
         .from('branch_cash_daily')
         .select('*')
-        .eq('branch_id', bId)
+        .eq('branch_id', activeBranchId)
         .eq('record_date', selectedDate)
         .maybeSingle()
       return data || null
     },
-    enabled: !!selectedDate
+    enabled: !!selectedDate && !!activeBranchId
   })
 
   // Sync inputs from database record when loaded
@@ -81,7 +83,7 @@ export default function BranchCashManagement() {
   }, [existingCashRecord])
 
   // Fetch Collections for the selected date from database
-  const { data: dayCollections } = useQuery({
+  const { data: dayCollections, isLoading: loadingDayCollections } = useQuery({
     queryKey: ['day-collections', selectedDate],
     queryFn: async () => {
       const { data } = await supabase
@@ -95,7 +97,7 @@ export default function BranchCashManagement() {
   })
 
   // Check for pending collections for the day (Must be approved or rejected before Day-End closure)
-  const { data: pendingCollections } = useQuery({
+  const { data: pendingCollections, isLoading: loadingPendingCollections } = useQuery({
     queryKey: ['day-pending-collections', selectedDate],
     queryFn: async () => {
       const { data } = await supabase
@@ -109,7 +111,7 @@ export default function BranchCashManagement() {
   })
 
   // Fetch Disbursements for the selected date from database
-  const { data: dayDisbursements } = useQuery({
+  const { data: dayDisbursements, isLoading: loadingDayDisbursements } = useQuery({
     queryKey: ['day-disbursements', selectedDate],
     queryFn: async () => {
       const { data } = await supabase
@@ -187,6 +189,8 @@ export default function BranchCashManagement() {
     ]
     exportToCSV(reportData, `RAM_Finance_Branch_Cash_${selectedDate}`)
   }
+
+  if (loadingBranches || loadingExistingCashRecord || loadingDayCollections || loadingPendingCollections || loadingDayDisbursements) return <ContentLoader view="dashboard" label="Loading cash desk" />
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
@@ -404,15 +408,17 @@ export default function BranchCashManagement() {
 
               <button
                 type="button"
+                disabled={closing} aria-busy={closing}
                 onClick={async () => {
                   if (pendingCollections && pendingCollections.length > 0) {
                     setDayEndBlockedModal(true)
                     return
                   }
+                  setClosing(true)
                   try {
-                    const branchId = selectedBranchId || branches?.[0]?.id || null
-                    if (branchId) {
-                      await supabase
+                    const branchId = activeBranchId
+                    if (!branchId) throw new Error("Select a branch first.")
+                    const { error } = await supabase
                         .from('branch_cash_daily')
                         .upsert({
                           branch_id: branchId,
@@ -431,11 +437,13 @@ export default function BranchCashManagement() {
                           difference_amount: reconciliation.differenceAmount,
                           status: reconciliation.isBalanced ? 'Reconciled' : 'Discrepancy'
                         }, { onConflict: 'branch_id,record_date' })
-                    }
+                    if (error) throw error
                     setDayEndClosed(true)
                     setDayEndSuccessModal(true)
                   } catch (e: any) {
                     alert(`Error recording day end: ${e.message}`)
+                  } finally {
+                    setClosing(false)
                   }
                 }}
                 className={`w-full py-2.5 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center justify-center ${
@@ -444,7 +452,7 @@ export default function BranchCashManagement() {
                     : 'bg-slate-900 hover:bg-black text-white'
                 }`}
               >
-                {dayEndClosed ? '✓ Daily Cash Desk Closed & Reconciled' : 'Sign Off & Close Daily Cash Desk'}
+                {closing ? 'Closing cash desk…' : dayEndClosed ? '✓ Daily Cash Desk Closed & Reconciled' : 'Sign Off & Close Daily Cash Desk'}
               </button>
             </div>
           </div>

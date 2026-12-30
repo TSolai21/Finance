@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Portrait } from "@/components/ui/Portrait";
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -57,7 +58,7 @@ export default function UserManagement() {
   })
 
   // Fetch branches and centers for assignments
-  const { data: branches } = useQuery({
+  const { data: branches, isLoading: loadingBranches } = useQuery({
     queryKey: ['branches'],
     queryFn: async () => {
       const { data } = await supabase.from('branches').select('*')
@@ -65,7 +66,7 @@ export default function UserManagement() {
     }
   })
 
-  const { data: centers } = useQuery({
+  const { data: centers, isLoading: loadingCenters } = useQuery({
     queryKey: ['centers'],
     queryFn: async () => {
       const { data } = await supabase.from('centers').select('*')
@@ -205,8 +206,8 @@ export default function UserManagement() {
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="p-8 text-center text-slate-500">Loading users...</div>
+        {isLoading || loadingBranches || loadingCenters ? (
+          <ContentLoader view="rows" label="Loading users" />
         ) : (
           <div>
             {/* Native Mobile Cards View (< md) */}

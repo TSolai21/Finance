@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { FocusCard } from "@/components/ui/FocusCard";
 import { PersonName } from "@/components/ui/Portrait";
 import { useState, useMemo } from 'react'
@@ -47,7 +48,7 @@ export default function LoanDetails() {
     }
   })
 
-  const { data: collections } = useQuery({
+  const { data: collections, isLoading: loadingCollections } = useQuery({
     queryKey: ['loan-collections', id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -118,7 +119,7 @@ export default function LoanDetails() {
     }
   }, [loan])
 
-  if (isLoading) return <div className="p-8 text-center text-slate-500">Loading loan account...</div>
+  if (isLoading || loadingCollections) return <ContentLoader view="detail" label="Loading loans details" />
   if (!loan) return <div className="p-8 text-center text-rose-500">Loan not found.</div>
 
   const isMonthlyLoan = loan.loan_products?.type === 'Monthly Interest'

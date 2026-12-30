@@ -90,7 +90,7 @@ export default function SecuritySettings() {
               <div className="pt-2">
                 <button 
                   type="submit" 
-                  disabled={loading || !password || !confirmPassword}
+                  aria-busy={loading} disabled={loading || !password || !confirmPassword}
                   className="bg-indigo-600 text-white px-5 py-2.5 rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
                 >
                   {loading ? 'Updating...' : 'Update Password'}

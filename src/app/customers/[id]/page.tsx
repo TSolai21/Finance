@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Portrait } from "@/components/ui/Portrait";
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -25,7 +26,7 @@ export default function CustomerDetails() {
     }
   })
 
-  const { data: loans } = useQuery({
+  const { data: loans, isLoading: loadingLoans } = useQuery({
     queryKey: ['customer-loans', id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -38,7 +39,7 @@ export default function CustomerDetails() {
     }
   })
 
-  if (isLoading) return <div className="p-8 text-center text-slate-500">Loading customer profile...</div>
+  if (isLoading || loadingLoans) return <ContentLoader view="detail" label="Loading customers details" />
   if (!customer) return <div className="p-8 text-center text-rose-500">Customer profile not found.</div>
 
   const activeLoanCount = loans?.filter(l => l.status === 'Active').length || 0

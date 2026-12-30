@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { PersonName } from "@/components/ui/Portrait";
 import { Scope } from "@/components/ui/Scope";
 import { useWorkspace } from "@/store/workspace";
@@ -276,12 +277,11 @@ export default function Approvals() {
         <button onClick={() => queryClient.invalidateQueries()}>Retry</button>
       </div>
     );
+  if (loadingPayments || loadingLoans || loadingReversals) return <ContentLoader view="list" label="Loading approvals" />
+
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
       <Scope />
-      {(loadingPayments || loadingLoans || loadingReversals) && (
-        <p role="status">Loading queue…</p>
-      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>

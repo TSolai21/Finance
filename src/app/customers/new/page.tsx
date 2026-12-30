@@ -53,7 +53,7 @@ export default function CustomerForm() {
   const queryClient = useQueryClient()
   
   // Permanent Client ID state
-  const [clientId, setClientId] = useState<string>('Generating...')
+  const [clientId, setClientId] = useState<string>('')
   const [formError, setFormError] = useState<string | null>(null)
   
   // Form State

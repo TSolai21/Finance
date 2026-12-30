@@ -4,6 +4,7 @@ import './workspace.css'
 import './interactions.css'
 import './steps.css'
 import './theme.css'
+import './loaders.css'
 import { AppQueryProvider } from '@/lib/react-query'
 import { ClientLayout } from './ClientLayout'
 

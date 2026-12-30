@@ -1,3 +1,4 @@
+import { SkeletonText } from '@/components/ui/ContentLoader'
 import { Search, X } from "lucide-react";
 import { Amount } from "./Amount";
 
@@ -11,10 +12,10 @@ const labels: Record<string,string> = {
   UPI: "UPI", CASH: "Cash", SPLIT: "Split", CREDIT: "Credit / bank"
 };
 
-export function Register({ kind, search, filter, onSearch, onFilter, count, total }: {
+export function Register({ kind, search, filter, onSearch, onFilter, count, total, loading }: {
   kind: keyof typeof options; search: string; filter: string;
   onSearch: (value:string)=>void; onFilter: (value:string)=>void;
-  count: number; total?: number;
+  loading: boolean; count: number; total?: number;
 }) {
   const placeholder = {
     Customers: "Name, mobile, ID or center",
@@ -24,8 +25,10 @@ export function Register({ kind, search, filter, onSearch, onFilter, count, tota
   return (
     <div className="register-tools">
       <div className="register-count" aria-live="polite">
+        {loading ? <SkeletonText label="Loading totals" /> : <>
         <span>{count.toLocaleString("en-IN")} {count === 1 ? "record" : "records"}</span>
         {total !== undefined && <span>{kind === "Loans" ? "Original principal" : "Approved payments"} <Amount value={total} /></span>}
+        </>}
       </div>
       <div className="register-controls">
         <div className="register-search">

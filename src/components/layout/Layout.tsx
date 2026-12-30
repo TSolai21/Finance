@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentLoader } from '@/components/ui/ContentLoader'
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 import { Portrait } from "@/components/ui/Portrait";
@@ -42,7 +43,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const user = useAppStore((state) => state.user);
   const setProfile = useAppStore((state) => state.setProfile);
 
-  const { data: profile } = useQuery({
+  const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -208,7 +209,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </aside>
       <main className="min-w-0 overflow-hidden">
         <div key={pathname} ref={scroll} data-section={pathname.split("/")[1] || "home"} className="touch-scroll premium-content">
-          {children}
+          {loadingProfile ? <ContentLoader label="Loading profile" /> : children}
         </div>
         {/* Mobile-First Native Floating Dock Tab Bar */}
         <nav className="phoneDock md:hidden fixed bottom-0 left-0 right-0 h-[calc(62px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-white/92 backdrop-blur-xl border-t border-slate-200/80 flex items-center justify-around px-2 z-40 shadow-[0_-4px_25px_rgba(0,0,0,0.06)]">
