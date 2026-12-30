@@ -1,9 +1,7 @@
 "use client";
 
-import { Register } from "@/components/ui/Register";
-import { PersonName } from "@/components/ui/Portrait";
 import { useState, useMemo } from 'react'
-import { FileText, Plus, Search, Trash2, Printer, X, Edit2, Eye, Ban, ShieldAlert } from 'lucide-react'
+import { FileText, Plus, Search, SlidersHorizontal, Trash2, Printer, X, Edit2, Eye, Ban, ShieldAlert } from 'lucide-react'
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
@@ -44,6 +42,7 @@ export default function Loans() {
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterStatus, setFilterStatus] = useState<string>('ALL')
+  const [showFilterModal, setShowFilterModal] = useState(false)
   const [editingLoan, setEditingLoan] = useState<any>(null)
   const [cancelModalLoan, setCancelModalLoan] = useState<any | null>(null)
   const [cancelReason, setCancelReason] = useState('')
@@ -59,7 +58,7 @@ export default function Loans() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('loans')
-        .select(`*, customers (full_name, photo_url, client_id)`)
+        .select(`*, customers (full_name, client_id)`)
         .order('created_at', { ascending: false })
       
       if (error) throw error
@@ -196,16 +195,67 @@ export default function Loans() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl md:text-3xl font-black text-slate-800">Loans</h1>
         <Link href="/loans/new" className="flex items-center bg-indigo-600 hover:bg-indigo-700 text-white px-4 md:px-5 py-2 md:py-2.5 rounded-xl text-sm font-bold shadow-md shadow-indigo-200 transition-all active:scale-95">
-          <Plus size={18} className="mr-1.5 md:mr-2 stroke-[2.5]" /> <span className="hidden sm:inline">New loan</span><span className="sm:hidden">New</span>
+          <Plus size={18} className="mr-1.5 md:mr-2 stroke-[2.5]" /> <span className="hidden sm:inline">New Loan</span><span className="sm:hidden">New</span>
         </Link>
       </div>
 
-      <Register kind="Loans" search={searchTerm} filter={filterStatus}
-        onSearch={value=>{setSearchTerm(value); setCurrentPage(1)}}
-        onFilter={value=>{setFilterStatus(value); setCurrentPage(1)}}
-        count={totalItems} total={filteredLoans.reduce((n,row)=> n + Number(row.principal_amount || 0),0)} />
+      {/* Search & Filter Bar (Matching Screenshot) */}
+      <div className="flex items-center space-x-2.5">
+        <div className="flex-1 flex items-center bg-white border border-slate-200/90 rounded-2xl px-4 py-3 shadow-xs focus-within:ring-2 focus-within:ring-slate-300 transition-all">
+          <Search size={19} className="text-slate-400 mr-2.5 shrink-0" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            placeholder="Search loan ID, customer or amount..."
+            className="w-full bg-transparent outline-none text-sm text-slate-800 placeholder:text-slate-400 font-normal"
+          />
+          {searchTerm && (
+            <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-slate-600 p-0.5">
+              <X size={15} />
+            </button>
+          )}
+        </div>
+
+        {/* Filter Slider Button */}
+        <button
+          onClick={() => setShowFilterModal(!showFilterModal)}
+          className={`w-12 h-12 rounded-2xl border border-slate-200/90 flex items-center justify-center transition-all active-press shrink-0 shadow-xs ${
+            filterStatus !== 'ALL' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 hover:bg-slate-50'
+          }`}
+          title="Filter loans"
+        >
+          <SlidersHorizontal size={19} />
+        </button>
+      </div>
+
+      {/* Filter Chips */}
+      {showFilterModal && (
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between text-xs animate-in fade-in zoom-in-95 duration-150">
+          <span className="font-bold text-slate-500 uppercase text-[10px] tracking-wider">Status:</span>
+          <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar">
+            {['ALL', 'ACTIVE', 'PENDING'].map(st => (
+              <button
+                key={st}
+                onClick={() => setFilterStatus(st)}
+                className={`px-3 py-1.5 rounded-xl font-bold transition-all text-xs ${
+                  filterStatus === st
+                    ? 'bg-slate-800 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => setShowFilterModal(false)} className="text-slate-400 hover:text-slate-600 p-1">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {/* Content Container */}
-      <div className="record-list bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden min-h-[360px]">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden min-h-[360px]">
         {isLoading ? (
           <div className="flex items-center justify-center h-[360px]">
             <div className="animate-spin h-8 w-8 border-4 border-slate-400 border-t-transparent rounded-full"></div>
@@ -221,7 +271,7 @@ export default function Loans() {
                     <div className="min-w-0 pr-3">
                       <Link href={`/loans/${loan.id}`} className="block">
                         <h3 className="text-base font-bold text-slate-900 leading-tight truncate">
-                          <PersonName person={loan.customers} />
+                          {loan.customers?.full_name || 'Customer'}
                         </h3>
                         <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5 font-mono">
                           {loan.loan_id} • CYCLE {loan.cycle_number || 1}
@@ -301,7 +351,7 @@ export default function Loans() {
                     <tr key={loan.id} className="hover:bg-slate-50 transition-colors">
                       <td className="px-6 py-4 font-mono font-bold text-indigo-700">{loan.loan_id}</td>
                       <td className="px-6 py-4">
-                        <p className="font-medium text-slate-800"><PersonName person={loan.customers} /></p>
+                        <p className="font-medium text-slate-800">{loan.customers?.full_name || 'Unknown'}</p>
                         <p className="text-xs text-slate-500 font-mono">{loan.customers?.client_id}</p>
                       </td>
                       <td className="px-6 py-4 font-semibold text-slate-800">₹{loan.principal_amount?.toLocaleString()}</td>
@@ -371,7 +421,14 @@ export default function Loans() {
         )}
       </div>
 
-
+      {/* Floating Action Button (FAB) - Matching Exact Design in Screenshot */}
+      <Link
+        href="/loans/new"
+        className="fixed bottom-[88px] right-5 z-40 w-14 h-14 rounded-full bg-[#4a5548] hover:bg-[#3d463b] text-white shadow-xl shadow-slate-900/30 flex items-center justify-center active:scale-90 transition-transform active-press md:hidden"
+        title="New Loan Disbursement"
+      >
+        <Plus size={28} className="stroke-[2.5]" />
+      </Link>
 
       {/* Edit Loan Modal */}
       {editingLoan && (

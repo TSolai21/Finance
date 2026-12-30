@@ -1,6 +1,5 @@
 "use client";
 
-import { PersonName } from "@/components/ui/Portrait";
 import { useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -48,7 +47,7 @@ export default function CollectionVoucher() {
           ),
           customers (
             id,
-            full_name, photo_url,
+            full_name,
             client_id,
             mobile_number,
             centers (name)
@@ -78,7 +77,7 @@ export default function CollectionVoucher() {
               { label: `Voucher ${voucherCode}` }
             ]}
           />
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Payment voucher</h1>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Collection Bill & Voucher</h1>
           <p className="text-slate-500 text-xs font-mono mt-0.5">{voucherCode}</p>
         </div>
 
@@ -164,7 +163,7 @@ export default function CollectionVoucher() {
         </div>
 
         {/* Amount Box */}
-        <div className="receipt-value bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5 flex justify-between items-center">
+        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5 flex justify-between items-center">
           <div>
             <span className="text-xs text-slate-500 font-semibold block uppercase">Amount Received</span>
             <span className="text-2xl font-black text-slate-900">₹{voucher.amount.toLocaleString()}</span>
@@ -185,7 +184,7 @@ export default function CollectionVoucher() {
         <div className="space-y-2.5 text-xs border-b border-slate-200 border-dashed pb-5 mb-5">
           <div className="flex justify-between">
             <span className="text-slate-500">Customer Name:</span>
-            <span className="font-bold text-slate-800"><PersonName person={voucher.customers} /></span>
+            <span className="font-bold text-slate-800">{voucher.customers?.full_name}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-slate-500">Permanent Client ID:</span>

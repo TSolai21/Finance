@@ -2,13 +2,12 @@
 
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { Lock, Mail, Eye, EyeOff, ArrowRight } from 'lucide-react'
+import { Lock, Mail } from 'lucide-react'
 import { useAppStore } from '@/store/appStore'
 import { BrandLogo } from '@/components/ui/BrandLogo'
 
 export default function Login() {
   const [email, setEmail] = useState('')
-  const [show,setShow] = useState(false)
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -35,32 +34,24 @@ export default function Login() {
   }
 
   return (
-    <main className="sign-in">
-      <div className="sign-shell">
-        <aside className="sign-art" aria-label="RAM Finance">
-          <BrandLogo />
-          <div className="journal-stack" aria-hidden="true">
-            <div className="journal rear"></div>
-            <div className="journal front">
-              <div className="book-logo"><BrandLogo showText={false}/></div>
-              <div className="book-title">RAM Finance<small>Loan passbook</small></div>
-              <div className="book-band"></div>
-            </div>
-          </div>
-          <p>Loans, collections<br/>and daily accounts.</p>
-        </aside>
-        <section className="sign-fields">
-          <div>
-            <h1>Welcome back</h1>
-            <p>Sign in to access your dashboard</p>
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+        <BrandLogo size="lg" orientation="vertical" className="mx-auto" />
+        <p className="mt-2 text-center text-sm text-slate-600">
+          Sign in to access your dashboard
+        </p>
+      </div>
+
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="bg-white py-8 px-4 shadow-xl shadow-slate-200/50 sm:rounded-2xl sm:px-10 border border-slate-100">
           <form className="space-y-6" onSubmit={handleLogin}>
             {error && (
-              <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-600 px-4 py-3 rounded-lg text-sm">
+              <div className="bg-rose-50 border border-rose-200 text-rose-600 px-4 py-3 rounded-lg text-sm">
                 {error}
               </div>
             )}
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+              <label className="block text-sm font-medium text-slate-700">
                 Email address
               </label>
               <div className="mt-1 relative rounded-md shadow-sm">
@@ -68,18 +59,18 @@ export default function Login() {
                   <Mail size={18} className="text-slate-400" />
                 </div>
                 <input
-                  type="email" id="email" autoComplete="username"
+                  type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm outline-none transition-all"
-                  placeholder="you@company.com"
+                  placeholder="admin@ramfinance.com"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+              <label className="block text-sm font-medium text-slate-700">
                 Password
               </label>
               <div className="mt-1 relative rounded-md shadow-sm">
@@ -87,16 +78,29 @@ export default function Login() {
                   <Lock size={18} className="text-slate-400" />
                 </div>
                 <input
-                  type={show?"text":"password"} id="password" autoComplete="current-password"
+                  type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm outline-none transition-all"
-                  placeholder="Enter password" style={{paddingRight:48}}
-                /><button aria-label={show?'Hide password':'Show password'} type="button" className="absolute right-0 inset-y-0 px-3 text-slate-600" onClick={()=>setShow(!show)}>{show?<EyeOff size={18}/>:<Eye size={18}/>}</button>
+                  placeholder="••••••••"
+                />
               </div>
             </div>
 
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <input id="remember-me" type="checkbox" className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded cursor-pointer" />
+                <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-900 cursor-pointer">
+                  Remember me
+                </label>
+              </div>
+              <div className="text-sm">
+                <a href="#" className="font-medium text-indigo-600 hover:text-indigo-500">
+                  Forgot your password?
+                </a>
+              </div>
+            </div>
 
             <div>
               <button
@@ -104,16 +108,12 @@ export default function Login() {
                 disabled={loading}
                 className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-md shadow-indigo-200 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all active:scale-[0.98]"
               >
-                {loading ? 'Signing in…' : 'Sign in'} <ArrowRight size={18}/>
+                {loading ? 'Authenticating...' : 'Sign in'}
               </button>
             </div>
           </form>
-          <details><summary>Forgot password?</summary>
-            <p>Contact your RAM Finance administrator to reset your password.</p>
-          </details>
-          </div>
-        </section>
+        </div>
       </div>
-    </main>
+    </div>
   )
 }

@@ -193,15 +193,15 @@ export default function BranchCashManagement() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Cash desk</h1>
+          <h1 className="text-2xl font-bold text-slate-800">Branch Daily Cash Management</h1>
           <p className="text-slate-500 text-sm">
-            Compare cash on hand with the expected closing balance.
+            10-Point Financial Position & Daily Cash Reconciliation
           </p>
         </div>
 
-        <div className="flex items-center flex-wrap gap-3">
+        <div className="flex items-center space-x-3">
           <input
-            type="date" aria-label="Ledger date"
+            type="date"
             value={selectedDate}
             onChange={e => setSelectedDate(e.target.value)}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold outline-none focus:border-indigo-600 bg-white"
@@ -221,8 +221,8 @@ export default function BranchCashManagement() {
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-              <h2 className="font-bold text-slate-800 text-sm">Daily ledger</h2>
-              <span className="text-xs font-mono font-bold text-indigo-700">{selectedDate ? new Date(selectedDate+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}) : 'Choose a date'}</span>
+              <h2 className="font-bold text-slate-800 text-sm">10-Point Daily Financial Ledger</h2>
+              <span className="text-xs font-mono font-bold text-indigo-700">{selectedDate}</span>
             </div>
 
             <div className="divide-y divide-slate-100 text-xs">
@@ -329,8 +329,8 @@ export default function BranchCashManagement() {
               </div>
 
               {/* 9. Expected Closing Balance */}
-              <div className="cash-closing p-4 flex items-center justify-between bg-indigo-50/70 border-t-2 border-indigo-200">
-                <span className="font-extrabold text-slate-900 text-sm">Expected closing cash</span>
+              <div className="p-4 flex items-center justify-between bg-indigo-50/70 border-t-2 border-indigo-200">
+                <span className="font-extrabold text-slate-900 text-sm">9. Expected System Closing Cash Balance</span>
                 <span className="font-black font-mono text-indigo-900 text-lg">
                   ₹{reconciliation.closingCashSystem.toLocaleString()}
                 </span>
@@ -343,13 +343,13 @@ export default function BranchCashManagement() {
         <div className="space-y-6 col-span-1">
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
             <h3 className="font-bold text-slate-800 text-sm mb-4 border-b border-slate-100 pb-2">
-              Cash reconciliation
+              10. Physical Cash Count vs. Expected
             </h3>
 
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Cash counted in vault (₹) *
+                  Physical Cash Counted in Vault (₹) *
                 </label>
                 <input
                   type="number"

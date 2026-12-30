@@ -15,16 +15,16 @@ export function SortHeader({ label, sortKey, currentSortKey, sortDirection, onSo
   return (
     <th 
       className={`cursor-pointer hover:bg-slate-100 transition-colors ${className}`}
-      aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+      onClick={() => onSort(sortKey)}
     >
-      <button type="button" className="flex items-center space-x-1" onClick={() => onSort(sortKey)}>
+      <div className="flex items-center space-x-1">
         <span>{label}</span>
         <span className="text-slate-400">
           {!isActive && <ChevronsUpDown size={14} />}
           {isActive && sortDirection === 'asc' && <ChevronUp size={14} className="text-indigo-600" />}
           {isActive && sortDirection === 'desc' && <ChevronDown size={14} className="text-indigo-600" />}
         </span>
-      </button>
+      </div>
     </th>
   );
 }

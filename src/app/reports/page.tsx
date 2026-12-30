@@ -1,7 +1,5 @@
 "use client";
 
-import { FocusCard } from "@/components/ui/FocusCard";
-import { Amount } from "@/components/ui/Amount";
 import { useState, useMemo } from 'react'
 import {
   BarChart3,
@@ -655,9 +653,9 @@ export default function Reports() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Reports</h1>
+          <h1 className="text-2xl font-bold text-slate-800">Operational & Financial Reports</h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-            Portfolio, collections and branch performance
+            Real-time live demand tracking, OD monitoring, daily cash desk, and staff incentive statements
           </p>
         </div>
 
@@ -669,25 +667,59 @@ export default function Reports() {
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold outline-none focus:border-indigo-600 bg-white"
           />
 
-          <details className="relative">
-            <summary className="flex items-center gap-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm"><Download size={16}/>Export</summary>
-            <div className="absolute top-full right-0 mt-2 w-56 bg-white p-2 border border-slate-200 rounded-xl shadow-lg z-40 text-sm">
-              <button className="p-3 text-left w-full hover:bg-slate-50" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');handleExportActiveTab()}}>Current report</button>
-              {profile?.role==='Admin'&&<button disabled={isExportingMaster} className="p-3 text-left w-full hover:bg-slate-50" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');handleAdminMasterExport()}}>{isExportingMaster?'Exporting…':'All records (Excel)'}</button>}
-            </div>
-          </details>
+          <button
+            onClick={handleExportActiveTab}
+            className="inline-flex items-center bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-xs"
+          >
+            <Download size={14} className="mr-1.5" /> Export Tab
+          </button>
+
+          {profile?.role === 'Admin' && (
+            <button
+              onClick={handleAdminMasterExport}
+              disabled={isExportingMaster}
+              className="inline-flex items-center bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-xs disabled:opacity-50"
+              title="Download complete database as a multi-sheet Microsoft Excel Workbook"
+            >
+              <FileSpreadsheet size={15} className="mr-1.5" />
+              {isExportingMaster ? 'Exporting All...' : 'Download All Data (Excel)'}
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Admin Master Export Highlight Banner */}
+      {profile?.role === 'Admin' && (
+        <div className="bg-gradient-to-r from-emerald-900 to-teal-900 text-white rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center font-bold text-emerald-300 shrink-0">
+              <FileSpreadsheet size={20} />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white flex items-center space-x-2">
+                <span>Admin Master Database Export</span>
+                <span className="bg-emerald-400 text-slate-950 font-black text-[9px] uppercase px-1.5 py-0.5 rounded tracking-wide">
+                  Excel Multi-Sheet
+                </span>
+              </p>
+              <p className="text-xs text-emerald-200 mt-0.5">
+                Download all organization records (Customers, Loans, Collections, Centers, Daily Cash Desk) in one formatted Excel workbook.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleAdminMasterExport}
+            disabled={isExportingMaster}
+            className="inline-flex items-center justify-center bg-emerald-400 hover:bg-emerald-300 text-slate-950 px-4 py-2 rounded-xl text-xs font-black transition-all shadow-sm shrink-0 disabled:opacity-50"
+          >
+            <Download size={14} className="mr-1.5" />
+            {isExportingMaster ? 'Generating...' : 'Download Complete Database (.xls)'}
+          </button>
+        </div>
+      )}
+
       {/* Report Navigation Tabs */}
-      <div className="report-nav flex flex-wrap gap-y-1 bg-slate-200/80 p-1 rounded-xl text-xs font-bold text-slate-600 space-x-1 touch-scroll">
-        <button
-          onClick={() => setActiveTab('portfolio')}
-          className={`px-3.5 py-2 rounded-lg whitespace-nowrap transition-all ${
-            activeTab === 'portfolio' ? 'bg-white text-indigo-700 shadow-xs' : 'hover:text-slate-900'
-          }`}
-        >
-          Portfolio Mix
-        </button>
+      <div className="flex overflow-x-auto bg-slate-200/80 p-1 rounded-xl text-xs font-bold text-slate-600 space-x-1 touch-scroll">
         <button
           onClick={() => setActiveTab('demand')}
           className={`px-3.5 py-2 rounded-lg whitespace-nowrap transition-all ${
@@ -742,7 +774,14 @@ export default function Reports() {
           Disbursements
         </button>
 
-
+        <button
+          onClick={() => setActiveTab('portfolio')}
+          className={`px-3.5 py-2 rounded-lg whitespace-nowrap transition-all ${
+            activeTab === 'portfolio' ? 'bg-white text-indigo-700 shadow-xs' : 'hover:text-slate-900'
+          }`}
+        >
+          Portfolio Mix
+        </button>
 
         <button
           onClick={() => setActiveTab('attendance')}
@@ -766,7 +805,7 @@ export default function Reports() {
         )}
       </div>
 
-      {activeTab !== 'portfolio' && (<>
+      {/* Universal Search & Product Filter Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <input
@@ -804,7 +843,6 @@ export default function Reports() {
       </div>
 
       {/* ---------------- 1. LIVE DEMAND REPORT ---------------- */}
-      </>)}
       {activeTab === 'demand' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/70">
@@ -1212,26 +1250,19 @@ export default function Reports() {
 
       {/* ---------------- 7. PORTFOLIO MIX ---------------- */}
       {activeTab === 'portfolio' && (
-        <section className="portfolio-report">
-          <FocusCard title="Active portfolio" className="portfolio-total"
-            extra={<div className="focus-totals"><span>Products</span><strong>{Object.keys(portfolioMetrics.productBreakdown).length}</strong></div>}>
-            <span>Original principal</span>
-            <Amount value={portfolioMetrics.totalDisbursed} />
-            <span>{portfolioMetrics.activeLoansCount} active loans</span>
-          </FocusCard>
-          <FocusCard className="product-mix" title="Product distribution">
-            <h2>Principal by product</h2>
-            {!portfolioMetrics.activeLoansCount && <p>No active loans to display.</p>}
-            {Object.entries(portfolioMetrics.productBreakdown).map(([name,data])=>{
-              const share = portfolioMetrics.totalDisbursed ? data.disbursed / portfolioMetrics.totalDisbursed : 0
-              return <div key={name}>
-                <div><strong>{name}</strong><span>₹{data.disbursed.toLocaleString("en-IN")}</span></div>
-                <div className="share-bar"><i style={{width:share*100+"%"}} /></div>
-                <div><small>{data.count} {data.count===1?"loan":"loans"}</small><small>{+(share*100).toFixed(1)}%</small></div>
-              </div>
-            })}
-          </FocusCard>
-        </section>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs md:col-span-2">
+            <h3 className="font-bold text-slate-800 text-base mb-4 border-b border-slate-100 pb-2">Product Distribution</h3>
+            <div className="space-y-4 text-xs">
+              {Object.entries(portfolioMetrics.productBreakdown).map(([name, data]) => (
+                <div key={name} className="flex justify-between items-center p-3 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="font-bold text-slate-800">{name} ({data.count} loans)</span>
+                  <span className="font-mono font-black text-indigo-700 text-sm">₹{data.disbursed.toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ---------------- 8. MF ATTENDANCE REPORT (YEARLY BENEFIT) ---------------- */}
