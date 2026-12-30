@@ -75,7 +75,7 @@ dialog.focus-view[data-card*="register"],dialog.focus-view[data-card*="activity"
 @keyframes enter-book {from{opacity:0;translate:0 16px;rotate:3deg}}
 @keyframes dim-card {from{background:transparent;backdrop-filter:blur(0px)}}
 @media(prefers-reduced-motion:no-preference) {
-  .premium-content> :first-child,.sign-shell,.premium>.topline {animation:pane-in .32s cubic-bezier(.2,.75,.25,1)}
+  .sign-shell,.premium>.topline {animation:pane-in .32s cubic-bezier(.2,.75,.25,1)}
   .journal-stack {animation:enter-book .62s ease-out;transition:transform .45s}
   .sign-art:hover .journal-stack {transform:translateY(-5px) rotate(-2deg)}
   .sign-fields button,.sign-fields button svg,.focus-card button.enlarge {transition:background-color .18s,opacity .18s,transform .22s}
@@ -83,5 +83,37 @@ dialog.focus-view[data-card*="register"],dialog.focus-view[data-card*="activity"
   .focus-card {transition:box-shadow .22s}
   .focus-card:hover {box-shadow:0 5px 22px #0a442011}
   dialog.focus-view[open]::backdrop {animation:dim-card .25s ease}
-  .sign-fields details[open] p,.premium-content .report-nav ~ div,.premium-content .report-nav ~ section {animation:pane-in .24s ease-out}
+  .sign-fields details[open] p {animation:pane-in .24s ease-out}
+}
+
+/* Only the path-keyed pane moves. Loading and data states share that pane. */
+@keyframes route-arrive {
+  from { opacity:.56; translate:0 6px }
+  to { opacity:1; translate:none }
+}
+@keyframes section-arrive {
+  from { opacity:.7; translate:0 3px }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .premium-content {
+    animation:route-arrive 235ms cubic-bezier(.2,.75,.25,1);
+  }
+  .premium-content > :not(.sk-loader,.fixed,dialog,[hidden]),
+  .record-list > :not(.sk-loader) {
+    transition:opacity .15s ease-out;
+    @starting-style { opacity:.78 }
+  }
+  .premium-content .report-nav ~ :is(div,section),
+  .wizard .stage {
+    animation:section-arrive 175ms cubic-bezier(.2,.75,.25,1);
+  }
+  .topline nav a,.toolrail a {
+    transition:background-color .18s ease,color .18s ease,box-shadow .18s ease;
+  }
+  .phoneDock a[aria-current] span {
+    transition:color .18s ease,scale .2s ease,opacity .18s ease;
+  }
+}
+@media screen and (max-width:767px) and (prefers-reduced-motion:no-preference) {
+  .premium-content {animation-duration:195ms}
 }

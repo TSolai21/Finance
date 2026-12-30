@@ -113,3 +113,21 @@
 [data-theme="dark"] .portfolio-total {background-color:#087842}
 [data-theme="dark"] .sign-art {background:radial-gradient(ellipse at 82% 30%,#119e56,#086038 55%,#052d1c)}
 [data-theme="dark"] :is(.phoneDock,.topline) {box-shadow:inset 0 0 0 1px #ffffff0a}
+
+/* Keep the previous theme visible underneath the expanding paint edge. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-paint]::view-transition-old(root),
+  :root[data-paint]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root[data-paint]::view-transition-new(root) {
+    animation: paint-theme 590ms cubic-bezier(.38,.08,.23,1) both;
+  }
+  :root[data-paint]::view-transition {pointer-events:none}
+  @keyframes paint-theme {
+    from {clip-path:var(--paint-start)}
+    50% {clip-path:var(--paint-mid)}
+    to {clip-path:var(--paint-end)}
+  }
+}

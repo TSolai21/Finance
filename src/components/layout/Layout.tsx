@@ -333,10 +333,11 @@ function MobileNavItem({
   return (
     <Link
       href={to}
-      className={`flex flex-col items-center justify-center py-1 px-3 active-press transition-all relative ${active ? "text-indigo-600 font-bold" : "text-slate-500 hover:text-slate-800"}`}
+      aria-current={active ? "page" : "false"}
+      className={`flex flex-col items-center justify-center py-1 px-3 active-press relative ${active ? "text-indigo-600 font-bold" : "text-slate-500 hover:text-slate-800"}`}
     >
       <span
-        className={`${active ? "scale-110 text-indigo-600 transition-transform" : "text-slate-500"}`}
+        className={`${active ? "scale-110 text-indigo-600" : "text-slate-500"}`}
       >
         {icon}
       </span>
@@ -345,9 +346,8 @@ function MobileNavItem({
       >
         {label}
       </span>
-      {active && (
-        <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 -mb-1 mt-0.5" />
-      )}
+      <span aria-hidden="true"
+        className={`w-1.5 h-1.5 rounded-full bg-indigo-600 -mb-1 mt-0.5 ${active ? "opacity-100" : "opacity-0"}`} />
     </Link>
   );
 }

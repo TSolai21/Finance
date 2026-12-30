@@ -47,7 +47,6 @@
 .wizard.finished>svg {margin:0 auto 20px;color:var(--mint, #087e52)}
 .wizard.finished p {margin:12px 0}
 .wizard.finished a {display:inline-flex;align-items:center;margin:8px}
-@media(prefers-reduced-motion:no-preference){.wizard .stage{animation:pane-in .24s ease-out}}
 @media(max-width:640px){
   .wizard .field-pair,.wizard dl {grid-template-columns:minmax(0,1fr);gap:12px}
   .wizard>nav {padding:16px 5px;border-radius:18px;align-items:start;margin-top:16px}
