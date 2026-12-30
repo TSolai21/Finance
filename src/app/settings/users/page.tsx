@@ -1,5 +1,6 @@
 "use client";
 
+import { Portrait } from "@/components/ui/Portrait";
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -213,9 +214,7 @@ export default function UserManagement() {
               {filteredUsers?.map((user: any) => (
                 <div key={user.id} className="p-3.5 flex items-center justify-between bg-white hover:bg-slate-50 transition-colors">
                   <div className="flex items-center space-x-3 min-w-0">
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-indigo-100 to-blue-100 text-indigo-700 flex items-center justify-center font-bold uppercase text-sm shrink-0 border border-indigo-200">
-                      {user.full_name?.[0] || 'U'}
-                    </div>
+                    <Portrait person={user} size={40} />
                     <div className="min-w-0">
                       <div className="flex items-center space-x-2">
                         <span className="font-bold text-slate-900 text-sm truncate">{user.full_name}</span>
@@ -285,9 +284,7 @@ export default function UserManagement() {
                     <tr key={user.id} className="hover:bg-slate-50 transition-colors group">
                       <td className="px-6 py-4 font-medium text-slate-800">
                         <div className="flex items-center">
-                          <div className="h-8 w-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold mr-3 uppercase">
-                            {user.full_name?.[0] || 'U'}
-                          </div>
+                          <Portrait person={user} size={32} />
                           {user.full_name}
                         </div>
                       </td>

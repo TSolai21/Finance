@@ -1,5 +1,7 @@
 "use client";
 
+import { FocusCard } from "@/components/ui/FocusCard";
+import { PersonName } from "@/components/ui/Portrait";
 import { useState, useMemo } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -37,7 +39,7 @@ export default function LoanDetails() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('loans')
-        .select('*, customers(id, full_name, client_id, mobile_number, address, nominee_name, nominee_relationship), loan_products(name, type, interest_rate)')
+        .select('*, customers(id, full_name, photo_url, client_id, mobile_number, address, nominee_name, nominee_relationship), loan_products(name, type, interest_rate)')
         .eq('id', id)
         .single()
       if (error) throw error
@@ -122,6 +124,13 @@ export default function LoanDetails() {
   const isMonthlyLoan = loan.loan_products?.type === 'Monthly Interest'
   const isLapLoan = loan.loan_products?.type === 'LAP'
 
+  const balanceDetails = (<div className="focus-lines">
+              <div>Loan <strong>{loan.loan_id}</strong></div>
+              <div>Borrower <strong>{loan.customers?.full_name}</strong></div>
+              <div>Original principal <strong>₹{Number(loan.principal_amount).toLocaleString("en-IN")}</strong></div>
+              <div>Approved collections <strong>₹{totalCollected.toLocaleString("en-IN")}</strong></div>
+              <div>Current arrears <strong>₹{(demand?.arrears || 0).toLocaleString("en-IN")}</strong></div>
+            </div>);
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Header Actions */}
@@ -179,7 +188,7 @@ export default function LoanDetails() {
             onClick={() => window.print()}
             className="inline-flex items-center bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-xs print:hidden"
           >
-            <Printer size={15} className="mr-1.5" /> Print Full-Page Loan Card
+            <Printer size={15} className="mr-1.5" /> Print loan card
           </button>
         </div>
       </div>
@@ -203,7 +212,7 @@ export default function LoanDetails() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
               <span className="text-slate-400 block text-[10px]">Customer Name</span>
-              <span className="font-bold text-slate-800 text-sm">{loan.customers?.full_name}</span>
+              <span className="font-bold text-slate-800 text-sm"><PersonName person={loan.customers} /></span>
               <span className="text-slate-500 block text-[11px] mt-0.5">{loan.customers?.mobile_number}</span>
             </div>
             <div>
@@ -231,30 +240,30 @@ export default function LoanDetails() {
         </div>
 
         {/* Financial Balances Card */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
+        <div className="loan-balances grid grid-cols-2 sm:grid-cols-4 gap-4">
+<FocusCard title="Principal disbursed" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Principal Disbursed</span>
             <span className="text-xl font-black text-slate-800 mt-1 block">₹{loan.principal_amount.toLocaleString()}</span>
-          </div>
+          </FocusCard>
 
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
+<FocusCard title="Total collected" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Total Collected</span>
             <span className="text-xl font-black text-emerald-600 mt-1 block">₹{totalCollected.toLocaleString()}</span>
-          </div>
+          </FocusCard>
 
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
+<FocusCard title="Current arrears" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Current Arrears</span>
             <span className={`text-xl font-black mt-1 block ${demand?.arrears && demand.arrears > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
               ₹{(demand?.arrears || 0).toLocaleString()}
             </span>
-          </div>
+          </FocusCard>
 
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
+<FocusCard title="Principal outstanding" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Principal Outstanding</span>
             <span className="text-xl font-black text-indigo-700 mt-1 block">
               ₹{(demand?.outstandingBalance || Math.max(0, loan.principal_amount - totalCollected)).toLocaleString()}
             </span>
-          </div>
+          </FocusCard>
         </div>
 
         {/* Special Monthly Interest Loan Settlement Card (SRS Section 13) */}

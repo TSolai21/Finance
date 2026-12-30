@@ -1,7 +1,9 @@
 "use client";
 
+import { Register } from "@/components/ui/Register";
+import { PersonName } from "@/components/ui/Portrait";
 import { useState, useMemo } from 'react'
-import { UserPlus, Phone, Search, SlidersHorizontal, ChevronRight, User, X, Plus, Edit2, Trash2, Eye } from 'lucide-react'
+import { UserPlus, Phone, Search, ChevronRight, User, X, Plus, Edit2, Trash2, Eye } from 'lucide-react'
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
@@ -38,7 +40,6 @@ export default function Customers() {
   const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState('')
   const [filterStatus, setFilterStatus] = useState<string>('ALL')
-  const [showFilterModal, setShowFilterModal] = useState(false)
   const [editingCustomer, setEditingCustomer] = useState<any>(null)
   const [editFormData, setEditFormData] = useState({
     full_name: '',
@@ -164,67 +165,16 @@ export default function Customers() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl md:text-3xl font-black text-slate-800">Customers</h1>
         <Link href="/customers/new" className="flex items-center bg-indigo-600 hover:bg-indigo-700 text-white px-4 md:px-5 py-2 md:py-2.5 rounded-xl text-sm font-bold shadow-md shadow-indigo-200 transition-all active:scale-95">
-          <Plus size={18} className="mr-1.5 md:mr-2 stroke-[2.5]" /> <span className="hidden sm:inline">New Customer</span><span className="sm:hidden">New</span>
+          <Plus size={18} className="mr-1.5 md:mr-2 stroke-[2.5]" /> <span className="hidden sm:inline">New customer</span><span className="sm:hidden">New</span>
         </Link>
       </div>
 
-      {/* Search & Filter Bar (Matching Screenshot) */}
-      <div className="flex items-center space-x-2.5">
-        <div className="flex-1 flex items-center bg-white border border-slate-200/90 rounded-2xl px-4 py-3 shadow-xs focus-within:ring-2 focus-within:ring-slate-300 transition-all">
-          <Search size={19} className="text-slate-400 mr-2.5 shrink-0" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            placeholder="Search customer, mobile or client ID..."
-            className="w-full bg-transparent outline-none text-sm text-slate-800 placeholder:text-slate-400 font-normal"
-          />
-          {searchTerm && (
-            <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-slate-600 p-0.5">
-              <X size={15} />
-            </button>
-          )}
-        </div>
-
-        {/* Filter Slider Button */}
-        <button
-          onClick={() => setShowFilterModal(!showFilterModal)}
-          className={`w-12 h-12 rounded-2xl border border-slate-200/90 flex items-center justify-center transition-all active-press shrink-0 shadow-xs ${
-            filterStatus !== 'ALL' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 hover:bg-slate-50'
-          }`}
-          title="Filter customers"
-        >
-          <SlidersHorizontal size={19} />
-        </button>
-      </div>
-
-      {/* Filter Chips */}
-      {showFilterModal && (
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between text-xs animate-in fade-in zoom-in-95 duration-150">
-          <span className="font-bold text-slate-500 uppercase text-[10px] tracking-wider">Status:</span>
-          <div className="flex items-center space-x-1.5 overflow-x-auto no-scrollbar">
-            {['ALL', 'ACTIVE', 'INACTIVE'].map(st => (
-              <button
-                key={st}
-                onClick={() => setFilterStatus(st)}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-all text-xs ${
-                  filterStatus === st
-                    ? 'bg-slate-800 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
-          <button onClick={() => setShowFilterModal(false)} className="text-slate-400 hover:text-slate-600 p-1">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
+      <Register kind="Customers" search={searchTerm} filter={filterStatus}
+        onSearch={value=>{setSearchTerm(value); setCurrentPage(1)}}
+        onFilter={value=>{setFilterStatus(value); setCurrentPage(1)}}
+        count={totalItems}  />
       {/* Content Container */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden min-h-[360px]">
+      <div className="record-list bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden min-h-[360px]">
         {isLoading ? (
           <div className="flex items-center justify-center h-[360px]">
             <div className="animate-spin h-8 w-8 border-4 border-slate-400 border-t-transparent rounded-full"></div>
@@ -244,7 +194,7 @@ export default function Customers() {
                     <div className="min-w-0 pr-3">
                       <Link href={`/customers/${customer.id}`} className="block">
                         <h3 className="text-base font-bold text-slate-900 leading-tight truncate">
-                          {customer.full_name}
+                          <PersonName person={customer} />
                         </h3>
                         <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5 font-mono">
                           {customer.client_id} {(customer.centers as any)?.name ? `• ${(customer.centers as any).name}` : ''}
@@ -321,7 +271,7 @@ export default function Customers() {
                   {paginatedData.map((customer) => (
                     <tr key={customer.id} className="hover:bg-slate-50 transition-colors">
                       <td className="px-6 py-4 font-mono font-bold text-indigo-700">{customer.client_id}</td>
-                      <td className="px-6 py-4 font-medium text-slate-800">{customer.full_name}</td>
+                      <td className="px-6 py-4 font-medium text-slate-800"><PersonName person={customer} /></td>
                       <td className="px-6 py-4 text-slate-600">{customer.mobile_number}</td>
                       <td className="px-6 py-4">
                         <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
@@ -374,14 +324,7 @@ export default function Customers() {
         )}
       </div>
 
-      {/* Floating Action Button (FAB) - Matching Exact Design in Screenshot */}
-      <Link
-        href="/customers/new"
-        className="fixed bottom-[88px] right-5 z-40 w-14 h-14 rounded-full bg-[#4a5548] hover:bg-[#3d463b] text-white shadow-xl shadow-slate-900/30 flex items-center justify-center active:scale-90 transition-transform active-press md:hidden"
-        title="New Customer KYC"
-      >
-        <Plus size={28} className="stroke-[2.5]" />
-      </Link>
+
 
       {/* Edit Customer Modal */}
       {editingCustomer && (
