@@ -1,5 +1,7 @@
 "use client";
 
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Lock, Mail, Eye, EyeOff, ArrowRight } from 'lucide-react'
@@ -37,6 +39,7 @@ export default function Login() {
   return (
     <main className="sign-in">
       <div className="sign-shell">
+        <ThemeToggle />
         <aside className="sign-art" aria-label="RAM Finance">
           <BrandLogo />
           <div className="journal-stack" aria-hidden="true">

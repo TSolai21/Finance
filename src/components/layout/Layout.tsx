@@ -1,5 +1,7 @@
 "use client";
 
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+
 import { Portrait } from "@/components/ui/Portrait";
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
@@ -128,6 +130,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="utilities">
+          <ThemeToggle />
           <button
             title="Find a page"
             aria-label="Find a page"

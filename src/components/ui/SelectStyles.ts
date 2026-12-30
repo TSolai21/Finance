@@ -3,16 +3,18 @@ import { StylesConfig } from 'react-select'
 export const customSelectStyles: StylesConfig<any, boolean> = {
   control: (base, state) => ({
     ...base,
-    borderColor: state.isFocused ? '#087f53' : '#dce4de',
+    borderColor: state.isFocused ? '#087f53' : 'var(--edge, #dce4de)',
     borderRadius: '0.9rem',
     fontSize: '0.875rem',
     minHeight: '44px',
     boxShadow: state.isFocused ? '0 0 0 1px #087f53' : 'none',
     '&:hover': { borderColor: '#087f53' },
-    backgroundColor: '#ffffff'
+    backgroundColor: 'var(--field, #ffffff)'
   }),
+  input: base => ({ ...base, color: "inherit" }),
   menu: (base) => ({
     ...base,
+    backgroundColor: "var(--surface, white)",
     borderRadius: '0.9rem',
     boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1)',
     zIndex: 50,
@@ -24,19 +26,19 @@ export const customSelectStyles: StylesConfig<any, boolean> = {
     backgroundColor: state.isSelected
       ? '#087f53'
       : state.isFocused
-      ? '#e4f4ec'
+      ? 'var(--tint, #e4f4ec)'
       : 'transparent',
-    color: state.isSelected ? '#ffffff' : '#18271e',
+    color: state.isSelected ? '#ffffff' : 'var(--foreground, #18271e)',
     cursor: 'pointer',
     '&:active': { backgroundColor: '#056844' }
   }),
   singleValue: (base) => ({
     ...base,
-    color: '#18271e',
+    color: 'var(--foreground, #18271e)',
     fontWeight: 500
   }),
   placeholder: (base) => ({
     ...base,
-    color: '#65736a'
+    color: 'var(--secondary, #65736a)'
   })
 }

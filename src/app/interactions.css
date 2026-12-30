@@ -1,6 +1,6 @@
 /* Sign-in */
-.sign-in {min-height:100dvh;display:grid;place-items:center;background:#eef1ee;padding:clamp(16px,4vw,72px);color:#14231c}
-.sign-shell {display:grid;grid-template-columns:1fr 1.04fr;width:min(1110px,100%);background:white;border-radius:36px;padding:13px;box-shadow:0 16px 48px #143d2710}
+.sign-in {min-height:100dvh;display:grid;place-items:center;background:var(--canvas, #eef1ee);padding:clamp(16px,4vw,72px);color:var(--foreground, #14231c)}
+.sign-shell {display:grid;grid-template-columns:1fr 1.04fr;width:min(1110px,100%);background:var(--surface, white);border-radius:36px;padding:13px;box-shadow:0 16px 48px #143d2710}
 .sign-art {isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:start;min-height:clamp(570px,76vh,750px);background:radial-gradient(ellipse at 82% 30%,#1bac76,#08794e 55%,#045335);color:white;border-radius:26px;padding:clamp(26px,3vw,48px);overflow:hidden}
 .sign-art:before {content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse at 88% 110%,transparent 0 13px,#c4ffdc24 13.5px 14px);mask-image:linear-gradient(155deg,transparent 14%,black)}
 .sign-art>.ramBrand svg {background:white;color:#08784f}
@@ -16,16 +16,16 @@
 .sign-fields {display:grid;place-items:center;padding:clamp(30px,4vw,84px)}
 .sign-fields>div {width:min(100%,370px)}
 .sign-fields h1 {font-size:clamp(34px,3vw,48px);line-height:1.15;font-weight:510;letter-spacing:-.05em}
-.sign-fields p {color:#5f6c65;font-size:15px;margin-top:9px;letter-spacing:-.01em}
+.sign-fields p {color:var(--secondary, #5f6c65);font-size:15px;margin-top:9px;letter-spacing:-.01em}
 .sign-fields form {margin-top:36px}
 .sign-fields label {font-weight:520}
 .sign-fields form .relative {margin-top:8px;box-shadow:none}
-.sign-fields input {height:50px;background:#f6f8f6;border-radius:15px;border-color:#e4e9e5;padding-left:42px}
-.sign-fields .relative svg {color:#597065}
+.sign-fields input {height:50px;background:var(--field, #f6f8f6);border-radius:15px;border-color:var(--edge, #e4e9e5);padding-left:42px}
+.sign-fields .relative svg {color:var(--mint, #597065)}
 .sign-fields button[type=submit] {height:51px;border-radius:28px;align-items:center;gap:10px;background:#087d52;font-size:15px;box-shadow:none}
 .sign-fields button[type=submit]:hover {background:#055e3e}
 .sign-fields details {margin-top:20px;text-align:center}
-.sign-fields summary {list-style:none;font-size:14px;color:#06714a;font-weight:550}
+.sign-fields summary {list-style:none;font-size:14px;color:var(--mint, #06714a);font-weight:550}
 .sign-fields summary::-webkit-details-marker {display:none}
 @media(max-width:760px){
   .sign-shell {grid-template-columns:1fr;max-width:480px;padding:9px;border-radius:29px}
@@ -44,17 +44,17 @@
 .focus-card {position:relative;cursor:zoom-in}
 .focus-card :is(input,textarea) {cursor:text}
 .focus-card a {cursor:pointer}
-.focus-card button.enlarge {position:absolute;z-index:2;right:10px;top:0;translate:0 -24%;width:30px;height:30px;min-height:0;display:grid;place-items:center;padding:0;color:#075d3d;background:white;border:1px solid #e2eee7;border-radius:50%;box-shadow:0 2px 8px #0a32151c;opacity:0}
+.focus-card button.enlarge {position:absolute;z-index:2;right:10px;top:0;translate:0 -24%;width:30px;height:30px;min-height:0;display:grid;place-items:center;padding:0;color:var(--mint, #075d3d);background:var(--surface, white);border:1px solid var(--edge, #e2eee7);border-radius:50%;box-shadow:0 2px 8px #0a32151c;opacity:0}
 .focus-card:is(:hover,:focus-within) button.enlarge {opacity:1}
 .focus-card.splitPanel button.enlarge {translate:0;top:2px;right:4px}
 .focus-card button.enlarge:focus-visible {opacity:1}
 .focus-card button.enlarge:hover {color:white;background:#087d52}
 body:has(dialog.focus-view[open]) .premium-content {overflow:hidden}
-dialog.focus-view {margin:auto;border:none;position:fixed;background:#fff;color:#14221b;border-radius:28px;max-height:88dvh;width:min(680px,94vw);max-width:94vw;box-shadow:0 30px 100px #031e1640;overflow:auto;overscroll-behavior:contain;padding:0;scrollbar-width:thin;cursor:default}
+dialog.focus-view {margin:auto;border:none;position:fixed;background:var(--surface, #fff);color:var(--foreground, #14221b);border-radius:28px;max-height:88dvh;width:min(680px,94vw);max-width:94vw;box-shadow:0 30px 100px #031e1640;overflow:auto;overscroll-behavior:contain;padding:0;scrollbar-width:thin;cursor:default}
 dialog.focus-view::backdrop {background:#071d18a1;backdrop-filter:blur(6px)}
-dialog.focus-view>header {padding:14px 22px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5;background:white;border-bottom:1px solid #edf0ee;font-weight:550;font-size:15px}
-.focus-view>header button {height:38px;width:38px;border-radius:50%;display:grid;place-items:center;background:#eff4f1}
-.focus-view>header button:hover {background:#ddede4}
+dialog.focus-view>header {padding:14px 22px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5;background:var(--surface, white);border-bottom:1px solid var(--edge, #edf0ee);font-weight:550;font-size:15px}
+.focus-view>header button {height:38px;width:38px;border-radius:50%;display:grid;place-items:center;background:var(--field, #eff4f1)}
+.focus-view>header button:hover {background:var(--tint, #ddede4)}
 dialog.focus-view[data-card*="register"],dialog.focus-view[data-card*="activity"] {width:min(1000px,94vw)}
 .ram .focus-view .activity {min-height:min(52dvh,460px)}
 .ram .focus-view .activity>.between {flex-wrap:wrap}
@@ -64,8 +64,8 @@ dialog.focus-view[data-card*="register"],dialog.focus-view[data-card*="activity"
 .ram .focus-view .major {font-size:clamp(32px,5vw,46px)}
 .ram .focus-view .queue .locations {max-height:none;display:block}
 .focus-lines,.focus-totals {padding:0 24px 18px;font-size:14px}
-.focus-lines>a,.focus-lines>div,.focus-totals {display:flex;gap:12px;align-items:center;border-top:1px solid #e8eeea;padding-block:14px}
-.focus-lines a:hover {color:#057447}
+.focus-lines>a,.focus-lines>div,.focus-totals {display:flex;gap:12px;align-items:center;border-top:1px solid var(--edge, #e8eeea);padding-block:14px}
+.focus-lines a:hover {color:var(--mint, #057447)}
 .focus-lines strong,.focus-lines svg {margin-left:auto;font-weight:600;text-align:right}
 .focus-totals {justify-content:space-between;flex-wrap:wrap}
 .focus-view>.portfolio-total {border-radius:0}

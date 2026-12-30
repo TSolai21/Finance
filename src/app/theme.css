@@ -1,0 +1,106 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0c1312;
+  --surface: #16211f;
+  --field: #212f2c;
+  --edge: #364842;
+  --foreground: #eff7f3;
+  --secondary: #aec1ba;
+  --mint: #69e2ae;
+  --tint: #163e32;
+  --lavender: #c6c0ff;
+  --violet-bg: #342e50;
+  --warm-bg: #482f25;
+  --peach: #ffc69b;
+  --color-slate-50: #192522;
+  --color-slate-100: var(--field);
+  --color-slate-200: var(--edge);
+  --color-slate-300: #536862;
+  --color-slate-400: #98afa6;
+  --color-slate-500: var(--secondary);
+  --color-slate-600: #c0d0ca;
+  --color-slate-700: #dae6e0;
+  --color-indigo-50: #143129;
+  --color-indigo-100: var(--tint);
+  --color-indigo-200: #28684d;
+  --color-emerald-50: #112e27;
+  --color-emerald-100: #184034;
+  --color-emerald-200: #245644;
+  --color-rose-50: #341e28;
+  --color-rose-100: #46232e;
+  --color-rose-200: #693547;
+  --color-amber-50: #322b1b;
+  --color-amber-100: #49371c;
+  --color-amber-200: #694d27;
+  --color-sky-50: #142b37;
+  --color-sky-100: #1b394a;
+  --color-sky-200: #2b5367;
+  --color-blue-50: #17293c;
+  --color-blue-100: #1a364f;
+  --color-purple-50: #282239;
+  --color-purple-100: var(--violet-bg);
+}
+
+/* Match utility surfaces without changing white labels on filled buttons. */
+@layer utilities {
+  [data-theme="dark"] .bg-white { background-color: var(--surface) }
+  [data-theme="dark"] .bg-white\/92 { background-color: #16211ff2 }
+  [data-theme="dark"] .border-white { border-color: var(--surface) }
+  [data-theme="dark"] .hover\:bg-white:hover { background-color: var(--field) }
+  [data-theme="dark"] :is(.text-slate-800,.text-slate-900,.text-slate-950,.text-black) {color:var(--foreground)}
+  [data-theme="dark"] :is(.text-indigo-500,.text-indigo-600,.text-indigo-700,.text-indigo-800,.text-indigo-900) {color:var(--mint)}
+  [data-theme="dark"] :is(.text-emerald-500,.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-emerald-900) {color:var(--mint)}
+  [data-theme="dark"] :is(.text-rose-500,.text-rose-600,.text-rose-700,.text-rose-800,.text-rose-900) {color:#ff9db1}
+  [data-theme="dark"] :is(.text-amber-600,.text-amber-700,.text-amber-800,.text-amber-900) {color:#ffd286}
+  [data-theme="dark"] :is(.text-sky-700,.text-sky-800,.text-sky-900) {color:#90d9ff}
+  [data-theme="dark"] :is(.text-blue-600,.text-blue-800) {color:#a4cbff}
+  [data-theme="dark"] :is(.text-purple-600,.text-purple-700,.text-purple-800,.text-purple-900) {color:var(--lavender)}
+}
+
+[data-theme="dark"] .topline nav a[aria-current] {background:#364e45}
+[data-theme="dark"] .pillars button:not(.peak):not([aria-pressed="true"]) i {
+  background: repeating-linear-gradient(133deg,#73dbaa25 0 1px,transparent 1px 6px), #355d50;
+}
+[data-theme="dark"] .pillars button:is(.peak,[aria-pressed="true"]) i {background:#48cb95}
+[data-theme="dark"] .recharts-cartesian-grid line {stroke:var(--edge)}
+[data-theme="dark"] .recharts-text {fill:var(--secondary)}
+[data-theme="dark"] .recharts-default-tooltip {
+  background-color:var(--field)!important;
+  border-color:var(--edge)!important;
+}
+[data-theme="dark"] .recharts-tooltip-item {color:var(--foreground)!important}
+[data-theme="dark"] :focus-visible {outline-color:var(--mint)!important}
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {color:#9ab0a8}
+[data-theme="dark"] .sign-art {background-color:#09533b}
+.theme-toggle {
+  display:grid;
+  place-items:center;
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  background:var(--field,#f1f5f3);
+  color:var(--mint,#15543e);
+}
+.theme-toggle:hover {background:var(--tint,#dff2e8)}
+.theme-toggle .lucide-sun, [data-theme="dark"] .theme-toggle .lucide-moon {display:none}
+[data-theme="dark"] .theme-toggle .lucide-sun {display:block;color:#ffda85}
+.sign-shell {position:relative}
+.sign-shell > .theme-toggle {
+  position:absolute;
+  top:16px;
+  right:16px;
+  z-index:2;
+}
+@media(max-width:1020px) {
+  .topline nav {position:static;transform:none}
+}
+@media(max-width:400px) {
+  .topline .ramBrand {font-size:15px!important;gap:5px}
+  .topline .ramBrand svg {width:31px;height:31px;padding:6px}
+  .topline .utilities {gap:2px}
+  .topline {padding-inline:8px}
+}
+@media(max-width:340px) {
+  .topline .ramBrand span {display:none}
+}

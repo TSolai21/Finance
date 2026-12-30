@@ -25,8 +25,8 @@ body {
   font-family:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--canvas, #f8fafc);
+  color: var(--foreground, #0f172a);
   overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -77,7 +77,7 @@ main h1 {
   letter-spacing: -0.03em;
 }
 input::placeholder {
-  color: #68748a;
+  color: var(--secondary, #68748a);
 }
 @media (max-width: 767px) {
   input,
@@ -111,12 +111,12 @@ input::placeholder {
   }
 }
 .ram-entry form [aria-pressed="true"] {
-  background: #e1f2ef;
+  background: var(--tint, #e1f2ef);
   border-color: #06766d;
-  color: #005f58;
+  color: var(--mint, #005f58);
 }
 .ram-entry input[readonly] {
-  background: #e9f3f1;
+  background: var(--tint, #e9f3f1);
 }
 .ram-entry input[aria-label="Collection amount in rupees"] {
   font-family: inherit;
@@ -128,7 +128,7 @@ input::placeholder {
   width: min(410px, 94vw);
   max-height: 90dvh;
   border-radius: 18px;
-  color: #142820;
+  color: var(--foreground, #142820);
   padding: 26px;
   box-shadow: 0 14px 64px #03182f2e;
 }
@@ -142,7 +142,7 @@ input::placeholder {
 }
 .pay-review p {
   font-size: 14px;
-  color: #53667a;
+  color: var(--secondary, #53667a);
   margin: 12px 0;
 }
 .pay-review strong {
@@ -157,7 +157,7 @@ input::placeholder {
   align-items: center;
   justify-content: space-between;
   padding: 13px 0;
-  border-bottom: 1px solid #dde4ea;
+  border-bottom: 1px solid var(--edge, #dde4ea);
   overflow-wrap: anywhere;
 }
 .pay-review footer {
@@ -166,7 +166,7 @@ input::placeholder {
 }
 .pay-review button {
   border-radius: 9px;
-  background: #eef3f7;
+  background: var(--field, #eef3f7);
   padding: 13px 23px;
   font-weight: 600;
 }
@@ -228,12 +228,12 @@ body,
   letter-spacing: -0.015em;
 }
 body {
-  background: #f2f3f2;
-  color: #121714;
+  background: var(--canvas, #f2f3f2);
+  color: var(--foreground, #121714);
 }
 ::selection {
-  background: #b8ead3;
-  color: #073521;
+  background: var(--tint, #b8ead3);
+  color: var(--mint, #073521);
 }
 .premium {
   --g: clamp(14px, 2.1vw, 34px);
@@ -244,7 +244,7 @@ body {
   grid-template-rows: auto minmax(0, 1fr);
   column-gap: var(--g);
   padding: 20px var(--g) 0;
-  background: #f2f3f2;
+  background: var(--canvas, #f2f3f2);
   height: 100dvh;
 }
 .topline,
@@ -261,7 +261,7 @@ body {
   grid-column: 1/-1;
   justify-content: space-between;
   position: relative;
-  background: white;
+  background: var(--surface, white);
   padding: 10px 18px;
   border-radius: 60px;
   min-height: 70px;
@@ -286,7 +286,7 @@ body {
   transform: translateX(-50%);
   padding: 4px;
   border-radius: 50px;
-  background: #f6f7f6;
+  background: var(--field, #f6f7f6);
   gap: 3px;
 }
 .topline nav a {
@@ -298,14 +298,14 @@ body {
 }
 .topline nav a[aria-current] {
   box-shadow: 0 2px 6px #12291c0b;
-  background: white;
+  background: var(--surface, white);
   font-weight: 700;
 }
 .topline nav a:hover,
 .toolrail :is(a, button):hover,
 .utilities > a:hover,
 .utilities > button:not(.identity):hover {
-  background: #e6f3ed;
+  background: var(--tint, #e6f3ed);
 }
 .utilities {
   gap: 9px;
@@ -319,18 +319,18 @@ body {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #f6f7f6;
+  background: var(--field, #f6f7f6);
 }
 .identity {
   gap: 6px;
 }
 .identity span {
   font-size: 13px;
-  background: #d9eee3;
-  color: #075939;
+  background: var(--tint, #d9eee3);
+  color: var(--mint, #075939);
   font-weight: 750;
-  border: 2px solid white;
-  box-shadow: 0 0 0 1px #d8e9dd;
+  border: 2px solid var(--edge, white);
+  box-shadow: 0 0 0 1px var(--edge, #d8e9dd);
 }
 .toolrail {
   display: flex;
@@ -344,7 +344,7 @@ body {
 .toolrail > div {
   padding: 6px;
   gap: 5px;
-  background: white;
+  background: var(--surface, white);
   flex-direction: column;
   border-radius: 45px;
 }
@@ -352,7 +352,7 @@ body {
   margin-top: auto;
 }
 .toolrail :is(a, button) {
-  background: white;
+  background: var(--surface, white);
   width: 43px;
   height: 43px;
   transition: background 0.15s;
@@ -370,7 +370,7 @@ body {
   overflow: auto;
   padding: 26px 2px 40px;
   scrollbar-width: thin;
-  scrollbar-color: #d5dcd8 transparent;
+  scrollbar-color: var(--field, #d5dcd8) transparent;
 }
 .premium-content > :not(.ram):not(.fixed) {
   max-width: 1500px;
@@ -395,7 +395,7 @@ body {
   width: min(460px, 94vw);
   padding: 16px;
   border-radius: 22px;
-  color: #14241a;
+  color: var(--foreground, #14241a);
 }
 .jump::backdrop {
   background: #0c241c52;
@@ -403,7 +403,7 @@ body {
 }
 .jump > div {
   gap: 10px;
-  border-bottom: 1px solid #e3ebe6;
+  border-bottom: 1px solid var(--edge, #e3ebe6);
   margin-bottom: 9px;
 }
 .jump input {
@@ -418,7 +418,7 @@ body {
   border-radius: 10px;
 }
 .jump a:hover {
-  background: #eef8f1;
+  background: var(--tint, #eef8f1);
 }
 @media (max-width: 1020px) {
   .topline nav a {
@@ -475,9 +475,9 @@ body {
     left: 10px;
     right: 10px;
     bottom: calc(9px + env(safe-area-inset-bottom));
-    border: 1px solid #e7ece9;
+    border: 1px solid var(--edge, #e7ece9);
     border-radius: 40px;
-    background: white;
+    background: var(--surface, white);
     height: 66px;
     padding-bottom: 0;
     box-shadow: 0 5px 25px #13261b18;
@@ -507,8 +507,8 @@ body, .font-sans, button, input, select, textarea, option {
 }
 body .ram { letter-spacing: -.008em; font-weight: 500; }
 .ram .heading h1 { letter-spacing: -.038em; font-weight: 550; }
-.ram .heading h1 span { color: #68736d; font-weight: 450; }
-body .ram small, body .ram .subtle { letter-spacing: .002em; color: #525f58; }
+.ram .heading h1 span { color: var(--secondary, #68736d); font-weight: 450; }
+body .ram small, body .ram .subtle { letter-spacing: .002em; color: var(--secondary, #525f58); }
 .ram .ram-total {
   display: inline-grid;
   vertical-align: baseline;
@@ -556,10 +556,10 @@ body select:not([multiple]):not([size]) {
     min-width: min(172px, 88vw);
     max-width: 94vw;
     max-height: min(45dvh, 360px);
-    border: 1px solid #e0e7e3;
+    border: 1px solid var(--edge, #e0e7e3);
     border-radius: 17px;
-    background: white;
-    color: #17261f;
+    background: var(--surface, white);
+    color: var(--foreground, #17261f);
     box-shadow: 0 12px 34px #102e221f, 0 2px 7px #132d2110;
     font: 550 14px/1.45 "Geist", system-ui, sans-serif;
     overscroll-behavior: contain;
@@ -574,8 +574,8 @@ body select:not([multiple]):not([size]) {
     transition: background-color .14s;
   }
   select option::checkmark { order: 1; margin-left: auto; }
-  select option:checked { background: #e5f5ec; color: #066442; font-weight: 680; }
-  select option:is(:hover,:focus-visible) { background: #eff5f1; color: #074d34; }
+  select option:checked { background: var(--tint, #e5f5ec); color: var(--mint, #066442); font-weight: 680; }
+  select option:is(:hover,:focus-visible) { background: var(--field, #eff5f1); color: var(--mint, #074d34); }
   select option:disabled { opacity: .6; }
 }
 @keyframes ram-reveal { from { opacity: 0; translate: 0 5px; } }
@@ -600,7 +600,7 @@ body select:not([multiple]):not([size]) {
   .ram .corner:hover svg { transform: translate(2px,-2px); }
   .toolrail a:hover svg { transform: translateY(-2px); }
   .ram .pillars button:hover i { background-color: #4ba67f; }
-  .ram .item:hover, .ram .person:hover { background-color: #f0f8f4; }
+  .ram .item:hover, .ram .person:hover { background-color: var(--field, #f0f8f4); }
   .ram .heading .primary:hover { box-shadow: 0 4px 14px #094e3517; }
   select:not(:disabled):hover { box-shadow: inset 0 0 0 1px #90b7a5; }
 }
@@ -614,10 +614,10 @@ body .ram-portrait {
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
-  background: #dff1e8;
-  color: #075638;
-  border: 2px solid #e4f4eb;
-  box-shadow: 0 0 0 1px #c6e2d4;
+  background: var(--tint, #dff1e8);
+  color: var(--mint, #075638);
+  border: 2px solid var(--edge, #e4f4eb);
+  box-shadow: 0 0 0 1px var(--edge, #c6e2d4);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0;

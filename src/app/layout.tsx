@@ -3,6 +3,7 @@ import '../index.css'
 import './workspace.css'
 import './interactions.css'
 import './steps.css'
+import './theme.css'
 import { AppQueryProvider } from '@/lib/react-query'
 import { ClientLayout } from './ClientLayout'
 
@@ -28,7 +29,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `(() => {
+          let theme;
+          try { theme = localStorage.getItem("ram-finance-v2-theme") } catch {}
+          document.documentElement.dataset.theme =
+            theme === "dark" || theme === "light" ? theme :
+            matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        })()` }} />
+      </head>
       <body className="antialiased ">
         <AppQueryProvider>
           <ClientLayout>{children}</ClientLayout>
