@@ -1,0 +1,61 @@
+.ram .heading .actions .new-loan {background:#087e52;color:#fff}
+.ram .heading .actions .new-loan:hover {background:#056240}
+.ram .heading .actions {max-width:100%}
+@media(max-width:720px) {
+  .ram .heading .actions a.primary {grid-column:auto;padding:0 7px;font-size:13px;gap:5px}
+  .ram .heading .actions a.primary:not(.new-loan) {background:white;color:#086943}
+}
+.premium-content[data-section]:not([data-section=home])>.wizard {max-width:990px;margin:0 auto 40px}
+.wizard>header,.wizard>nav,.wizard>nav button,.wizard>header button,.wizard form>footer,.wizard form>footer button,.wizard h3,.wizard .geo {display:flex;align-items:center;gap:10px}
+.wizard>header span {font-size:13px;color:#50645a}
+.wizard>header button {margin-left:auto;border-radius:50%;width:40px;height:40px;justify-content:center;background:white}
+.wizard>nav {margin:23px auto 16px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:white;padding:18px 14px;border-radius:24px}
+.wizard>nav button {position:relative;flex-direction:column;gap:7px;margin:0;padding:0;font-size:13px;font-weight:500;color:#65716b;cursor:default}
+.wizard>nav button:not(:first-child):before {content:"";position:absolute;height:2px;background:#e5ebe7;right:calc(50% + 25px);width:calc(100% - 50px);top:16px}
+.wizard>nav button span {width:34px;height:34px;border-radius:50%;background:#eff2f0;display:grid;place-items:center;font-weight:590}
+.wizard>nav button[aria-current],.wizard>nav button.complete {color:#076a48;font-weight:600}
+.wizard>nav button.complete {cursor:pointer}
+.wizard>nav button.complete span {background:#e2f4e9}
+.wizard>nav button[aria-current] span {background:#087e52;color:white;box-shadow:0 0 0 4px #e5f5eb}
+.wizard>nav button:is([aria-current],.complete):before {background:#49a27c}
+.wizard form,.wizard.finished {background:white;border-radius:26px;padding:clamp(18px,2.1vw,34px)}
+.wizard .stage>h2 {font-size:20px;font-weight:560;outline:none!important;margin-bottom:20px}
+.wizard .stage>h3,.wizard .check-group h3 {font-size:16px;margin:20px 0 12px;justify-content:space-between}
+.wizard .stage>section.bg-white {padding:0;box-shadow:none;border:none}
+.wizard .field-pair,.wizard dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 20px}
+.wizard .field-pair label,.wizard .stage>label,.wizard .plan {display:grid;gap:7px;min-width:0;color:#36483e}
+.wizard .stage>label {margin:14px 0}
+.wizard .field-pair :is(input,select),.wizard textarea,.wizard .plan select {width:100%;min-width:0;min-height:45px;padding:10px 13px;background:#f8faf8;border:1px solid #dee6e0;border-radius:13px;font-weight:430;font-size:14px;color:#142018}
+.wizard textarea {resize:vertical}
+.wizard .geo,.wizard .register-customer,.wizard .check-group button {color:#076846;background:#e5f5eb;padding:10px 16px;border-radius:24px;font-size:13px;font-weight:550}
+.wizard .register-customer {display:inline-block;margin-top:18px}
+.wizard .check-group {padding:0 0 20px;border-top:1px solid #eef1ef}
+.wizard .check-group button {padding:6px 15px}
+.wizard dt {color:#627169;font-size:13px}
+.wizard dd {font-weight:500;margin-top:3px;overflow-wrap:anywhere}
+.wizard form>footer {justify-content:space-between;margin-top:23px;border-top:1px solid #e6ece8;padding-top:18px}
+.wizard form>footer button,.wizard.finished a {border-radius:28px;font-weight:550;background:#f1f5f2;min-height:44px;padding:10px 18px}
+.wizard form>footer button[type=submit],.wizard.finished a:first-of-type {background:#087e52;color:white}
+.wizard form>footer button[type=submit]:hover {background:#075e41}
+.wizard form>footer button:disabled {opacity:.65}
+.wizard [role=alert],.wizard [role=status] {margin-top:18px;background:#fff2ec;padding:14px;color:#883f19;border-radius:15px}
+.wizard .submit-summary {border-radius:22px;padding:28px;color:white;background:repeating-radial-gradient(ellipse at 96% 126%,transparent 0 12px,#ffffff12 12px 13px),#08784e}
+.premium-content .wizard .submit-summary h3 {color:white;font-size:25px}
+.wizard .submit-summary p {margin-top:10px}
+.wizard .stage>section.bg-indigo-50\/50 {margin-top:18px}
+.wizard.finished {text-align:center;padding-block:55px}
+.wizard.finished>svg {margin:0 auto 20px;color:#087e52}
+.wizard.finished p {margin:12px 0}
+.wizard.finished a {display:inline-flex;align-items:center;margin:8px}
+@media(prefers-reduced-motion:no-preference){.wizard .stage{animation:pane-in .24s ease-out}}
+@media(max-width:640px){
+  .wizard .field-pair,.wizard dl {grid-template-columns:minmax(0,1fr);gap:12px}
+  .wizard>nav {padding:16px 5px;border-radius:18px;align-items:start;margin-top:16px}
+  .wizard>nav button {font-size:11px;line-height:1.3}
+  .wizard>nav button span {height:28px;width:28px}
+  .wizard>nav button:not(:first-child):before {top:13px;right:calc(50% + 18px);width:calc(100% - 36px)}
+  .wizard .stage>h2 {font-size:18px}
+  .wizard form>footer button {font-size:13px;padding-inline:12px;gap:6px}
+  .wizard>header span {font-size:11px}
+  .wizard .submit-summary {padding:18px}
+}

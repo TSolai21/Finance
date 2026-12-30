@@ -1,350 +1,897 @@
 "use client";
-
-import { useMemo } from 'react'
-import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
+import { FocusCard } from "@/components/ui/FocusCard";
+import { Portrait } from "@/components/ui/Portrait";
+import { useWorkspace } from "@/store/workspace";
+import { useState, useRef } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import {
-  Wallet,
-  TrendingUp,
-  AlertTriangle,
-  Clock,
-  CheckCircle2,
-  CreditCard,
-  PlusCircle,
-  DollarSign,
+  Plus,
+  Search,
+  RefreshCw,
   ArrowRight,
-  ShieldCheck,
-  Building,
-  UserCheck
-} from 'lucide-react'
+  ArrowUpRight,
+  Wallet,
+  CalendarDays,
+  ChartColumn,
+  Layers,
+  X,
+  ChevronDown,
+  ListChecks,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { useAppStore } from "@/store/appStore";
+import "./overview.css";
+import { Amount } from "@/components/ui/Amount";
 
-export default function Dashboard() {
-  // 1. Pending Collections
-  const { data: pendingCollections } = useQuery({
-    queryKey: ['dashboard-pending-collections'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('collections')
-        .select('*, customers(full_name, client_id), loans(loan_id)')
-        .eq('status', 'Pending Approval')
-        .order('created_at', { ascending: false })
-        .limit(6)
-      return data || []
-    }
-  })
-
-  // 2. Pending Disbursements
-  const { data: pendingDisbursements } = useQuery({
-    queryKey: ['dashboard-pending-disbursements'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('loans')
-        .select('*, customers(full_name, client_id), loan_products(name)')
-        .eq('status', 'Pending Approval')
-        .order('created_at', { ascending: false })
-        .limit(6)
-      return data || []
-    }
-  })
-
-  // 3. Loans and Collections for Aggregation
-  const { data: loansData } = useQuery({
-    queryKey: ['dashboard-loans'],
-    queryFn: async () => {
-      const { data } = await supabase.from('loans').select('id, principal_amount, emi_amount, status, created_at')
-      return data || []
-    }
-  })
-
-  const { data: collectionsData } = useQuery({
-    queryKey: ['dashboard-collections'],
-    queryFn: async () => {
-      const { data } = await supabase.from('collections').select('id, amount, payment_mode, status, created_at')
-      return data || []
-    }
-  })
-
-  // Aggregated Financial Metrics
-  const metrics = useMemo(() => {
-    const activeLoans = (loansData || []).filter(l => l.status === 'Active')
-    const totalDisbursed = activeLoans.reduce((acc, curr) => acc + curr.principal_amount, 0)
-    const approvedCollections = (collectionsData || []).filter(c => c.status === 'Approved')
-    const totalCollection = approvedCollections.reduce((acc, curr) => acc + curr.amount, 0)
-    
-    // Cash vs Digital breakdown
-    const cashCollections = approvedCollections.filter(c => c.payment_mode === 'Cash').reduce((a, c) => a + c.amount, 0)
-    const digitalCollections = approvedCollections.filter(c => c.payment_mode !== 'Cash').reduce((a, c) => a + c.amount, 0)
-
-    // Demand calculation
-    const totalDemand = activeLoans.reduce((acc, curr) => acc + (curr.emi_amount || Math.round(curr.principal_amount / 25)), 0)
-    const totalArrears = Math.max(0, totalDemand - totalCollection)
-    const collectionPercent = totalDemand > 0 ? Math.min(100, Math.round((totalCollection / totalDemand) * 100)) : 100
-
-    return {
-      totalDisbursed,
-      totalDemand,
-      totalCollection,
-      cashCollections,
-      digitalCollections,
-      totalArrears,
-      collectionPercent,
-      activeLoansCount: activeLoans.length,
-      pendingApprovalsCount: (pendingCollections?.length || 0) + (pendingDisbursements?.length || 0)
-    }
-  }, [loansData, collectionsData, pendingCollections, pendingDisbursements])
-
-  return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* Welcome & Quick Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Operations Hub</h1>
-          <p className="text-slate-500 text-xs md:text-sm mt-0.5">Real-time portfolio demand, collections, and approvals.</p>
-        </div>
-
-        {/* Desktop Quick Actions */}
-        <div className="hidden sm:flex flex-wrap items-center gap-2">
-          <Link
-            href="/loans/new"
-            className="inline-flex items-center bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm shadow-indigo-300 transition-all active-press"
-          >
-            <PlusCircle size={15} className="mr-1.5" /> New Loan
-          </Link>
-          <Link
-            href="/collections/new"
-            className="inline-flex items-center bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm shadow-emerald-300 transition-all active-press"
-          >
-            <CreditCard size={15} className="mr-1.5" /> Record Collect
-          </Link>
-          <Link
-            href="/cash-management"
-            className="inline-flex items-center bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition-all active-press"
-          >
-            <DollarSign size={15} className="mr-1.5" /> Cash Desk
-          </Link>
-        </div>
-      </div>
-
-      {/* Mobile Native Quick Actions Grid (4 App Tiles) */}
-      <div className="grid grid-cols-4 gap-2 sm:hidden">
-        <Link
-          href="/collections/new"
-          className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col items-center justify-center text-center active-press"
-        >
-          <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-1.5 shadow-xs">
-            <CreditCard size={20} />
-          </div>
-          <span className="text-[11px] font-bold text-slate-800 leading-tight">Collect</span>
-        </Link>
-
-        <Link
-          href="/loans/new"
-          className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col items-center justify-center text-center active-press"
-        >
-          <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-1.5 shadow-xs">
-            <PlusCircle size={20} />
-          </div>
-          <span className="text-[11px] font-bold text-slate-800 leading-tight">New Loan</span>
-        </Link>
-
-        <Link
-          href="/customers/new"
-          className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col items-center justify-center text-center active-press"
-        >
-          <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-1.5 shadow-xs">
-            <UserCheck size={20} />
-          </div>
-          <span className="text-[11px] font-bold text-slate-800 leading-tight">New KYC</span>
-        </Link>
-
-        <Link
-          href="/approvals"
-          className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col items-center justify-center text-center active-press relative"
-        >
-          <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-1.5 shadow-xs relative">
-            <Clock size={20} />
-            {metrics.pendingApprovalsCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] font-black flex items-center justify-center">
-                {metrics.pendingApprovalsCount}
-              </span>
-            )}
-          </div>
-          <span className="text-[11px] font-bold text-slate-800 leading-tight">Approvals</span>
-        </Link>
-      </div>
-
-      {/* Metric Cards Grid (2x2 on Mobile, 4-col on Desktop) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        <MetricCard
-          title="Cycle Demand"
-          amount={`₹${metrics.totalDemand.toLocaleString()}`}
-          subtext={`${metrics.activeLoansCount} accounts`}
-          icon={<Wallet size={18} className="text-blue-600" />}
-          badgeColor="bg-blue-50 text-blue-700"
-        />
-        <MetricCard
-          title="Collections"
-          amount={`₹${metrics.totalCollection.toLocaleString()}`}
-          subtext={`${metrics.collectionPercent}% efficiency`}
-          icon={<TrendingUp size={18} className="text-emerald-600" />}
-          badgeColor="bg-emerald-50 text-emerald-700"
-        />
-        <MetricCard
-          title="Approvals"
-          amount={metrics.pendingApprovalsCount.toString()}
-          subtext="Pending review"
-          icon={<Clock size={18} className="text-amber-600" />}
-          badgeColor="bg-amber-50 text-amber-700"
-        />
-        <MetricCard
-          title="Arrears"
-          amount={`₹${metrics.totalArrears.toLocaleString()}`}
-          subtext="Overdue sum"
-          icon={<AlertTriangle size={18} className="text-rose-600" />}
-          badgeColor="bg-rose-50 text-rose-700"
-        />
-      </div>
-
-      {/* Cash vs Digital Ratio Banner */}
-      <div className="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div className="flex justify-between items-center mb-3">
-          <span className="text-[11px] md:text-xs font-bold text-slate-800 uppercase tracking-wider">
-            Daily Collection Mode (Cash vs Digital)
-          </span>
-          <span className="text-xs font-mono font-bold text-slate-600">
-            Total: ₹{metrics.totalCollection.toLocaleString()}
-          </span>
-        </div>
-        <div className="w-full bg-slate-100 rounded-full h-3 flex overflow-hidden">
-          <div
-            className="bg-emerald-500 h-full transition-all duration-500"
-            style={{
-              width: `${metrics.totalCollection > 0 ? (metrics.cashCollections / metrics.totalCollection) * 100 : 50}%`
-            }}
-            title={`Cash: ₹${metrics.cashCollections}`}
-          />
-          <div
-            className="bg-purple-600 h-full transition-all duration-500"
-            style={{
-              width: `${metrics.totalCollection > 0 ? (metrics.digitalCollections / metrics.totalCollection) * 100 : 50}%`
-            }}
-            title={`Digital: ₹${metrics.digitalCollections}`}
-          />
-        </div>
-        <div className="flex justify-between items-center text-xs mt-2.5 text-slate-600">
-          <span className="flex items-center">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1.5" />
-            Cash Denominations: <strong className="ml-1 text-slate-800">₹{metrics.cashCollections.toLocaleString()}</strong>
-          </span>
-          <span className="flex items-center">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple-600 mr-1.5" />
-            Digital / UPI / UTR: <strong className="ml-1 text-slate-800">₹{metrics.digitalCollections.toLocaleString()}</strong>
-          </span>
-        </div>
-      </div>
-
-      {/* Maker-Checker Queues Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Pending Collections */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <div className="flex items-center space-x-2">
-              <ShieldCheck size={18} className="text-indigo-600" />
-              <h3 className="font-bold text-slate-800 text-sm">Pending Collection Vouchers</h3>
-            </div>
-            <Link href="/approvals" className="text-xs text-indigo-600 font-bold hover:underline flex items-center">
-              All ({pendingCollections?.length || 0}) <ArrowRight size={13} className="ml-1" />
-            </Link>
-          </div>
-
-          <div className="divide-y divide-slate-100 text-xs">
-            {pendingCollections?.map((col: any) => (
-              <div key={col.id} className="p-4 hover:bg-slate-50 flex items-center justify-between transition-colors">
-                <div>
-                  <p className="font-bold text-slate-800">{col.customers?.full_name}</p>
-                  <p className="text-[11px] font-mono text-slate-500">
-                    {col.customers?.client_id} • Loan: {col.loans?.loan_id}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="font-black text-slate-900 text-sm block">₹{col.amount.toLocaleString()}</span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                    col.payment_mode === 'Cash' ? 'bg-emerald-50 text-emerald-700' : 'bg-purple-50 text-purple-700'
-                  }`}>
-                    {col.payment_mode}
-                  </span>
-                </div>
-              </div>
-            ))}
-            {!pendingCollections?.length && (
-              <div className="p-8 text-center text-slate-400">No pending collection vouchers requiring approval.</div>
-            )}
-          </div>
-        </div>
-
-        {/* Pending Disbursements */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <div className="flex items-center space-x-2">
-              <UserCheck size={18} className="text-indigo-600" />
-              <h3 className="font-bold text-slate-800 text-sm">Pending Loan Disbursements</h3>
-            </div>
-            <Link href="/approvals" className="text-xs text-indigo-600 font-bold hover:underline flex items-center">
-              All ({pendingDisbursements?.length || 0}) <ArrowRight size={13} className="ml-1" />
-            </Link>
-          </div>
-
-          <div className="divide-y divide-slate-100 text-xs">
-            {pendingDisbursements?.map((loan: any) => (
-              <div key={loan.id} className="p-4 hover:bg-slate-50 flex items-center justify-between transition-colors">
-                <div>
-                  <p className="font-bold text-slate-800">{loan.customers?.full_name}</p>
-                  <p className="text-[11px] font-mono text-indigo-700 font-semibold">
-                    {loan.loan_id} (Cycle {loan.cycle_number}) • {loan.loan_products?.name || 'Loan'}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="font-black text-slate-900 text-sm block">₹{loan.principal_amount.toLocaleString()}</span>
-                  <span className="text-[11px] font-semibold text-slate-500 block">
-                    {loan.tenure_weeks ? `${loan.tenure_weeks} Wks` : 'N/A'} • EWI: ₹{loan.emi_amount || 'N/A'}
-                  </span>
-                </div>
-              </div>
-            ))}
-            {!pendingDisbursements?.length && (
-              <div className="p-8 text-center text-slate-400">No pending loan disbursements requiring approval.</div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+const money = (v: number) =>
+  "₹" + v.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const indiaDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const dateKey = (date: Date) => indiaDate.format(date);
+const short = (key: string) =>
+  new Date(key + "T12:00Z").toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+  });
+const dayBefore = (key: string, n: number) =>
+  new Date(Date.parse(key + "T00:00Z") - n * 86400000)
+    .toISOString()
+    .slice(0, 10);
+type Loan = {
+  loan_id: string;
+  emi_amount: number;
+  id: string;
+  principal_amount: number;
+  status: string;
+  center_id: string | null;
+  customers: { photo_url?: string | null; full_name: string; center_id: string | null } | null;
+};
+type Voucher = {
+  id: string;
+  loan_id: string;
+  amount: number;
+  cash_amount: number;
+  upi_amount: number;
+  status: string;
+  payment_mode: string;
+  created_at: string;
+  voucher_number: string;
+  customers: { photo_url?: string | null; full_name: string } | null;
+};
+async function readRows<T>(
+  table: string,
+  fields: string,
+  start?: string,
+  end?: string,
+) {
+  const rows: T[] = [];
+  for (;;) {
+    let query = supabase
+      .from(table)
+      .select(fields, { count: "exact" })
+      .order("id");
+    if (table === "collections" && !start)
+      query = query.in("status", ["Pending Approval", "Draft"]);
+    if (start && end)
+      query = query
+        .gte("created_at", start + "T00:00:00+05:30")
+        .lt("created_at", end + "T00:00:00+05:30");
+    const { data, error, count } = await query.range(
+      rows.length,
+      rows.length + 499,
+    );
+    if (error) throw error;
+    rows.push(...((data || []) as unknown as T[]));
+    if (!data?.length || rows.length >= (count ?? rows.length)) return rows;
+  }
 }
-
-function MetricCard({
-  title,
-  amount,
-  subtext,
-  icon,
-  badgeColor
-}: {
-  title: string
-  amount: string
-  subtext: string
-  icon: React.ReactNode
-  badgeColor: string
-}) {
-  return (
-    <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{title}</span>
-        <div className={`p-2 rounded-lg ${badgeColor}`}>{icon}</div>
+export default function Dashboard() {
+  const profile = useAppStore((s) => s.profile);
+  const detail = useRef<HTMLDialogElement>(null);
+  const [metric, setMetric] = useState<"Cash" | "Digital">("Cash");
+  const [hover, setHover] = useState("");
+  const user = useAppStore((s) => s.user);
+  const role = useAppStore((s) => s.profile?.role);
+  const manager = role === "Admin" || role === "Manager";
+  const [term, setTerm] = useState("");
+  const [mode, setMode] = useState("All");
+  const [limit, setLimit] = useState(8);
+  const today = dateKey(new Date());
+  const [date, setDate] = useState("");
+  const end = date || today;
+  const [period, setDays] = useState(0);
+  const days = period || (role === "Staff" ? 1 : 7);
+  const { center: scope, select } = useWorkspace();
+  const center = scope.id;
+  const [tabChoice, setTab] = useState("");
+  const tab =
+    tabChoice || (role === "Manager" ? "Pending Approval" : "Approved");
+  const [selected, setSelected] = useState("");
+  const [day, setDay] = useState("");
+  const [find, setFind] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const start = dayBefore(end, days - 1);
+  const query = useQuery({
+    queryKey: ["overview", user?.id, start, end],
+    staleTime: 0,
+    refetchInterval: 60000,
+    queryFn: async () => {
+      const [loans, entries, centers, waiting] = await Promise.all([
+        readRows<Loan>(
+          "loans",
+          "id,loan_id,principal_amount,emi_amount,status,center_id,customers(center_id,full_name,photo_url)",
+        ),
+        readRows<Voucher>(
+          "collections",
+          "id,loan_id,amount,cash_amount,upi_amount,status,payment_mode,created_at,voucher_number,customers(full_name,photo_url)",
+          start,
+          dayBefore(end, -1),
+        ),
+        readRows<{ id: string; name: string }>("centers", "id,name"),
+        readRows<Voucher>(
+          "collections",
+          "id,loan_id,amount,cash_amount,upi_amount,status,payment_mode,created_at,voucher_number,customers(full_name,photo_url)",
+        ),
+      ]);
+      return { loans, entries, centers, waiting };
+    },
+  });
+  if (query.isError)
+    return (
+      <div role="alert">
+        Couldn’t load the portfolio.{" "}
+        <button
+          className="text-indigo-700 underline"
+          onClick={() => query.refetch()}
+        >
+          Try again
+        </button>
       </div>
-      <div className="mt-3">
-        <span className="text-2xl font-black text-slate-800 tracking-tight">{amount}</span>
-        <p className="text-[11px] text-slate-400 mt-0.5">{subtext}</p>
+    );
+  if (!query.data)
+    return (
+      <div role="status" className="p-10 text-center text-slate-600">
+        Loading portfolio…
+      </div>
+    );
+  const { loans, entries, centers, waiting } = query.data;
+  const scoped = loans.filter(
+    (l) => !center || (l.center_id || l.customers?.center_id) === center,
+  );
+  const ids = new Set(scoped.map((l) => l.id));
+  const active = scoped.filter((l) => l.status === "Active");
+  const pending = waiting.filter((v) => !center || ids.has(v.loan_id));
+  const vouchers = pending.filter(
+    (v) => v.status === "Pending Approval",
+  ).length;
+  const drafts = pending.filter((v) => v.status === "Draft").length;
+  const requests = scoped.filter((l) => l.status === "Pending Approval").length;
+  const approved = entries
+    .filter((v) => (!center || ids.has(v.loan_id)) && v.status === "Approved")
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const byId = new Map(loans.map((l) => [l.id, l]));
+  const centerOf = (v: Voucher) => {
+    const l = byId.get(v.loan_id);
+    return l?.center_id || l?.customers?.center_id || "";
+  };
+  const sum = (vs: Voucher[]) => vs.reduce((n, v) => n + Number(v.amount), 0);
+  const cashMap = new Map<string, number>(),
+    digitalMap = new Map<string, number>();
+  const daysMap = new Map<string, number>();
+  const locations = new Map<string, { count: number; total: number }>();
+  let cash = 0,
+    digital = 0;
+  for (const v of approved) {
+    const n = Number(v.amount),
+      d = dateKey(new Date(v.created_at)),
+      c = centerOf(v);
+    daysMap.set(d, (daysMap.get(d) || 0) + n);
+    const entry = locations.get(c) || { count: 0, total: 0 };
+    entry.count++;
+    entry.total += n;
+    locations.set(c, entry);
+    const beforeCash = cash,
+      beforeDigital = digital;
+    if (v.payment_mode === "Cash") cash += n;
+    else if (["UPI", "Bank Transfer"].includes(v.payment_mode)) digital += n;
+    else if (
+      v.payment_mode === "Split" &&
+      +v.cash_amount > 0 &&
+      +v.upi_amount > 0 &&
+      Math.abs(+v.cash_amount + +v.upi_amount - n) < 0.005
+    ) {
+      cash += +v.cash_amount;
+      digital += +v.upi_amount;
+    }
+    cashMap.set(d, (cashMap.get(d) || 0) + cash - beforeCash);
+    digitalMap.set(d, (digitalMap.get(d) || 0) + digital - beforeDigital);
+  }
+  const total = sum(approved);
+  const series = Array.from({ length: days }, (_, i) => {
+    const key = dayBefore(end, days - 1 - i);
+    return { key, n: daysMap.get(key) || 0 };
+  });
+  const peak = Math.max(1, ...series.map((p) => p.n));
+  const splitSeries = series.map(
+    (p) => (metric === "Cash" ? cashMap : digitalMap).get(p.key) || 0,
+  );
+  const splitPeak = Math.max(1, ...splitSeries);
+  const points = (
+    days === 1 ? [splitSeries[0], splitSeries[0]] : splitSeries
+  ).map((v, i, arr) => [
+    (700 * i) / (arr.length - 1),
+    150 - (119 * v) / splitPeak,
+  ]);
+  const focusKey = hover || day || series.find((p) => p.n === peak)?.key;
+  const axisStep = 10 ** Math.floor(Math.log10(peak / 4));
+  const top = Math.ceil(peak / 4 / axisStep) * axisStep * 4;
+  const principal = active.reduce((a, l) => a + Number(l.principal_amount), 0);
+  const shortName = profile?.full_name?.trim().split(/\s+/)[0];
+  function jumpToRegister(state: string, key = "") {
+    document.querySelector<HTMLDialogElement>("dialog.focus-view[open]")?.close();
+    status(state);
+    setDay(key);
+    requestAnimationFrame(() =>
+      document.getElementById("payments")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }),
+    );
+  }
+  const curve = points
+    .map(([x, y], i) => {
+      if (!i) return "M" + x + " " + y;
+      const mid = (points[i - 1][0] + x) / 2;
+      return (
+        "C" +
+        mid +
+        " " +
+        points[i - 1][1] +
+        " " +
+        mid +
+        " " +
+        y +
+        " " +
+        x +
+        " " +
+        y
+      );
+    })
+    .join(" ");
+  const base =
+    tab === "Approved"
+      ? approved
+      : pending
+          .filter((v) => v.status === tab)
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const shown = base.filter(
+    (v) =>
+      (tab !== "Approved" || !day || dateKey(new Date(v.created_at)) === day) &&
+      (mode === "All" || mode === v.payment_mode) &&
+      [v.voucher_number, v.customers?.full_name, byId.get(v.loan_id)?.loan_id]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
+  );
+  const current = shown.find((v) => v.id === selected) || shown[0];
+  function status(s: string) {
+    setTab(s);
+    setLimit(8);
+    setSelected("");
+    setTerm("");
+    setMode("All");
+    setDay("");
+  }
+  function choose(id: string) {
+    select({
+      id,
+      name: centers.find((c) => c.id === id)?.name || "All centers",
+    });
+    setFind("");
+    status(tab);
+  }
+  const borrowers = active.filter((l) =>
+    [l.customers?.full_name, l.loan_id]
+      .join(" ")
+      .toLowerCase()
+      .includes(find.toLowerCase()),
+  );
+  function rows(items: Voucher[]) {
+    return <div className="focus-lines">
+      {items.length === 0 && <p>No payments in this view.</p>}
+      {items.slice(0, 12).map(v => <Link key={v.id} href={"/collections/"+v.id}>
+        <Portrait person={v.customers}/><span>{v.customers?.full_name || "Payment"}
+          <small>{v.voucher_number} · {v.payment_mode}</small></span>
+        <strong>{money(Number(v.amount))}</strong></Link>)}
+      {items.length>12 && <Link href="/collections">View all collections <ArrowRight size={15}/></Link>}
+    </div>;
+  }
+  const field = (
+    <FocusCard title="Borrower search" className="borrowers">
+      <div className="between">
+        <h2>Find a borrower</h2>
+        <small>{active.length} active loans</small>
+      </div>
+      <input
+        type="search"
+        aria-label="Find a borrower"
+        placeholder="Borrower name or loan ID"
+        value={find}
+        onChange={(e) => setFind(e.target.value)}
+      />
+      {borrowers.slice(0, expanded ? undefined : 4).map((l) => (
+        <Link
+          className="person"
+          key={l.id}
+          href={"/collections/new?loan=" + encodeURIComponent(l.id)}
+        >
+          <span className="ram-name">
+            <Portrait person={l.customers} />
+            <span><b>{l.customers?.full_name || l.loan_id}</b>
+            <small>{l.loan_id}</small></span>
+          </span>
+          <span>
+            {l.emi_amount
+              ? money(l.emi_amount) + " instalment"
+              : "Record payment"}{" "}
+            <ArrowRight size={16} />
+          </span>
+        </Link>
+      ))}
+      {!borrowers.length && <p>No matching active loans.</p>}
+      {borrowers.length > 4 && (
+        <button className="more" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show fewer" : "All " + borrowers.length + " loans"}
+        </button>
+      )}
+    </FocusCard>
+  );
+  return (
+    <div className="ram" data-role={role}>
+      <div className="between heading">
+        <h1>
+          {role === "Admin"
+            ? "Welcome back"
+            : role === "Manager"
+              ? "Payment review"
+              : "Field collections"}
+          {shortName && (
+            <>
+              , <span>{shortName}</span>
+            </>
+          )}
+        </h1>
+        <div className="actions">
+          <select
+            value={center}
+            aria-label="Filter by center"
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">All centers</option>
+            {centers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <details className="datepick">
+            <summary>
+              <CalendarDays size={16} />
+              {days === 1
+                ? short(end)
+                : short(start) + " – " + short(end)}, {end.slice(0, 4)}{" "}
+              <ChevronDown size={13} />
+            </summary>
+            <div>
+              <label>
+                Collection period
+                <select
+                  aria-label="Collection period"
+                  value={days}
+                  onChange={(e) => {
+                    setDays(+e.target.value);
+                    setDay("");
+                  }}
+                >
+                  {[1, 7, 14, 30].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? "day" : "days"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Ending on · IST
+                <input
+                  type="date"
+                  aria-label="End date"
+                  value={end}
+                  max={today}
+                  onChange={(e) => {
+                    if (e.target.validity.valid) {
+                      setDate(e.target.value);
+                      setDay("");
+                    }
+                  }}
+                />
+              </label>
+              <button
+                onClick={(e) =>
+                  e.currentTarget.closest("details")?.removeAttribute("open")
+                }
+              >
+                Done
+              </button>
+            </div>
+          </details>
+          <Link className="primary new-loan" href="/loans/new">
+            <Plus size={17} /> New loan
+          </Link>
+          <Link className="primary" href="/collections/new">
+            <Plus size={17} />
+            Record payment
+          </Link>
+        </div>
+      </div>
+      <div className="board">
+        <div className="portfolio">
+          <FocusCard className="surface portfolioBox" title={manager ? "Active loans" : "Approved payments"}
+            extra={manager ? <div className="focus-lines">
+              {!active.length && <p>No active loans in this view.</p>}
+              {active.slice(0,12).map(l=><Link key={l.id} href={"/loans/"+l.id}>
+                <Portrait person={l.customers}/><span>{l.customers?.full_name || "Borrower"}<small>{l.loan_id}</small></span>
+                <strong>{money(Number(l.principal_amount))}</strong>
+              </Link>)}
+              {active.length>12 && <Link href="/loans">View all loans <ArrowRight size={15}/></Link>}
+            </div> : rows(approved)}>
+            <div className="between">
+              <div>
+                <h2>{manager ? "Loan portfolio" : "Approved collections"}</h2>
+                <small>
+                  {manager
+                    ? "Original principal · active loans"
+                    : "Approved payments · IST"}
+                </small>
+              </div>
+              <Link
+                className="corner"
+                href={manager ? "/loans" : "/collections"}
+                aria-label={manager ? "All loans" : "All collections"}
+              >
+                <ArrowUpRight />
+              </Link>
+            </div>
+            <div className="emerald">
+              <div className="between">
+                <b>
+                  RAM <em>Finance</em>
+                </b>
+                <Layers size={21} />
+              </div>
+              <div className="major"><Amount value={manager ? principal : total} /></div>
+              <div className="between">
+                <span>
+                  {manager
+                    ? active.length + " active loans"
+                    : approved.length + " payments"}
+                </span>
+                <span>{scope.name}</span>
+              </div>
+            </div>
+          </FocusCard>
+          <FocusCard className="surface quick between" title={manager ? "Approved payments" : "Draft payments"}
+            extra={rows(manager ? approved : pending.filter(v=>v.status==="Draft"))}>
+            <div>
+              <small>{manager ? "Approved payments" : "Draft payments"}</small>
+              <strong>{manager ? <Amount value={total} /> : drafts}</strong>
+            </div>
+            <button
+              aria-label="Show payments"
+              onClick={() => jumpToRegister(manager ? "Approved" : "Draft")}
+            >
+              {manager ? approved.length + " paid" : "Review"}{" "}
+              <ArrowUpRight size={13} />
+            </button>
+          </FocusCard>
+        </div>
+        <FocusCard title="Daily collections" className="surface activity"
+          extra={<div className="focus-totals"><span>{approved.length} approved payments</span><strong>{money(total)}</strong></div>}>
+          <div className="between">
+            <h2>
+              <ChartColumn size={18} />
+              Collections
+            </h2>
+            <div className="timeTabs">
+              {[7, 30].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={days === n}
+                  onClick={() => {
+                    setDays(n);
+                    setDay("");
+                  }}
+                >
+                  {n} days
+                </button>
+              ))}
+            </div>
+            <button
+              className="corner"
+              aria-label="Refresh overview"
+              onClick={() => query.refetch()}
+            >
+              <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
+            </button>
+          </div>
+          <div className="plot">
+            <div className="scale">
+              {[4, 3, 2, 1, 0].map((n) => (
+                <span key={n}>
+                  {n === 0
+                    ? "0"
+                    : Intl.NumberFormat("en-IN", {
+                        notation: "compact",
+                        maximumFractionDigits: 1,
+                      }).format((top * n) / 4)}
+                </span>
+              ))}
+            </div>
+            <div className="scroller">
+              <div className="pillars" style={{ minWidth: days * 42 }}>
+                {series.map((p, i) => (
+                  <button
+                    key={p.key}
+                    className={focusKey === p.key && p.n ? "peak" : ""}
+                    aria-label={short(p.key) + " approved " + money(p.n)}
+                    aria-pressed={day === p.key}
+                    onMouseEnter={() => setHover(p.key)}
+                    onMouseLeave={() => setHover("")}
+                    onFocus={() => setHover(p.key)}
+                    onBlur={() => setHover("")}
+                    onClick={() =>
+                      jumpToRegister("Approved", day === p.key ? "" : p.key)
+                    }
+                  >
+                    <i
+                      style={{
+                        height: p.n
+                          ? Math.max(2, (p.n / top) * 100) + "%"
+                          : "2px",
+                      }}
+                    >
+                      {focusKey === p.key && <b>{money(p.n)}</b>}
+                    </i>
+                    <span>
+                      {days <= 7
+                        ? new Date(p.key + "T12:00Z").toLocaleDateString(
+                            "en-GB",
+                            { weekday: "short", timeZone: "UTC" },
+                          )
+                        : short(p.key)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </FocusCard>
+        <FocusCard title="Payment breakdown" className="surface splitPanel"
+          extra={<div className="focus-totals"><span>Cash <strong>{money(cash)}</strong></span><span>Digital <strong>{money(digital)}</strong></span></div>}>
+          <div className="between">
+            <div>
+              <h2>Payment mix</h2>
+              <small>
+                Approved · {days === 1 ? "one day" : days + " days"}
+              </small>
+            </div>
+            <button
+              className="corner"
+              aria-label="Show approved vouchers"
+              onClick={() => jumpToRegister("Approved")}
+            >
+              <ArrowUpRight />
+            </button>
+          </div>
+          <div className="mixAmount">
+            <small>{metric} received</small>
+            <strong><Amount value={metric === "Cash" ? cash : digital} /></strong>
+          </div>
+          {days > 1 ? (
+            <svg
+              className="wave"
+              viewBox="0 0 700 165"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={
+                metric +
+                " by date: " +
+                splitSeries
+                  .map((n, i) => short(series[i].key) + " " + money(n))
+                  .join(", ")
+              }
+            >
+              <defs>
+                <linearGradient id="mint" x1="0" x2="0" y1="0" y2="1">
+                  <stop stopColor="#0d9563" stopOpacity=".29" />
+                  <stop offset="1" stopColor="#0d9563" stopOpacity=".025" />
+                </linearGradient>
+              </defs>
+              {[40, 95, 150].map((y) => (
+                <path
+                  key={y}
+                  d={"M0 " + y + "H700"}
+                  stroke="#e0ebe5"
+                  strokeDasharray="6 5"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              <path d={curve + "V165H0Z"} fill="url(#mint)" />
+              <path
+                d={curve}
+                fill="none"
+                stroke="#087e55"
+                strokeWidth="1.65"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          ) : (
+            <small>{short(end)}</small>
+          )}
+          <div className="timeTabs">
+            {(["Cash", "Digital"] as const).map((m) => (
+              <button
+                key={m}
+                aria-pressed={metric === m}
+                onClick={() => setMetric(m)}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          {total - cash - digital > 0.004 && (
+            <small>Unallocated {money(total - cash - digital)}</small>
+          )}
+        </FocusCard>
+        {!manager && field}
+        <FocusCard title="Review queue" className="surface queue"
+          extra={rows(pending.filter(v=>v.status==="Pending Approval"))}>
+          <div className="between">
+            <h2>
+              <ListChecks size={18} />
+              Awaiting action
+            </h2>
+            <Link
+              className="corner"
+              aria-label="Open queue"
+              href={manager ? "/approvals" : "/collections"}
+            >
+              <ArrowUpRight />
+            </Link>
+          </div>
+          <small>All dates · {scope.name}</small>
+          <div className="queueAmount">
+            <Amount value={sum(pending.filter((v) => v.status === "Pending Approval"))} />
+          </div>
+          <small>Payments awaiting approval</small>
+          <div className="tasks">
+            {manager && (
+              <Link href="/approvals">
+                Payments to review <b>{vouchers}</b>
+                <ArrowUpRight />
+              </Link>
+            )}
+            {manager && (
+              <Link href="/approvals#disbursements">
+                Loan requests <b>{requests}</b>
+                <ArrowUpRight />
+              </Link>
+            )}
+            <button onClick={() => jumpToRegister("Draft")}>
+              Draft payments <b>{drafts}</b>
+              <ArrowUpRight />
+            </button>
+          </div>
+          {manager && !center && locations.size > 0 && (
+            <div className="locations">
+              <h3>Collections by center</h3>
+              {Array.from(locations)
+                .sort((a, b) => b[1].total - a[1].total)
+                .map(([id, c]) => (
+                  <button
+                    key={id}
+                    disabled={!id || !centers.some((x) => x.id === id)}
+                    onClick={() => choose(id)}
+                  >
+                    {centers.find((x) => x.id === id)?.name || "Unassigned"}{" "}
+                    <b>{money(c.total)}</b>
+                  </button>
+                ))}
+            </div>
+          )}
+          {manager && (
+            <Link className="desk" href="/cash-management">
+              <Wallet size={15} />
+              Cash desk
+              <ArrowRight size={15} />
+            </Link>
+          )}
+        </FocusCard>
+        <FocusCard title="Payment history" className="register surface" id="payments">
+          <div className="between">
+            <div>
+              <h2>Payment history</h2>
+              <small>Open a voucher to review details</small>
+            </div>
+            <div className="tabs">
+              {["Approved", "Pending Approval", "Draft"].map((s) => (
+                <button
+                  key={s}
+                  aria-pressed={s === tab}
+                  onClick={() => status(s)}
+                >
+                  {s === "Pending Approval"
+                    ? "In review"
+                    : s === "Draft"
+                      ? "Drafts"
+                      : s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="between filters">
+            <div className="flexline">
+              <label>
+                <Search size={16} />
+                <input
+                  type="search"
+                  value={term}
+                  onChange={(e) => {
+                    setTerm(e.target.value);
+                    setLimit(8);
+                  }}
+                  placeholder="Name, loan or voucher"
+                  aria-label="Search payments"
+                />
+              </label>
+              <select
+                aria-label="Payment method"
+                value={mode}
+                onChange={(e) => {
+                  setMode(e.target.value);
+                  setLimit(8);
+                }}
+              >
+                {["All", "Cash", "UPI", "Bank Transfer", "Split"].map((m) => (
+                  <option key={m} value={m}>
+                    {m === "All" ? "All methods" : m}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <small>
+              {day ? (
+                <button className="reset" onClick={() => setDay("")}>
+                  {short(day)} ×
+                </button>
+              ) : tab !== "Approved" ? (
+                "All dates · "
+              ) : (
+                ""
+              )}
+              {shown.length} listed · <b>{money(sum(shown))}</b>
+            </small>
+          </div>
+          <div className="book">
+            <div>
+              <div className="item cols">
+                <span>Borrower</span>
+                <span>Date</span>
+                <span>Method</span>
+                <span>Status</span>
+                <span>Amount</span>
+              </div>
+              {shown.slice(0, limit).map((v) => (
+                <button
+                  key={v.id}
+                  className="item"
+                  aria-pressed={v.id === current?.id}
+                  onClick={() => {
+                    setSelected(v.id);
+                    detail.current?.showModal();
+                  }}
+                >
+                  <span className="borrower">
+                    <Portrait person={v.customers} />
+                    <span>
+                      <b>{v.customers?.full_name || "Loan payment"}</b>
+                      <small>
+                        {v.voucher_number ||
+                          short(dateKey(new Date(v.created_at)))}
+                      </small>
+                    </span>
+                  </span>
+                  <span>{short(dateKey(new Date(v.created_at)))}</span>
+                  <span>{v.payment_mode}</span>
+                  <span className="state" data-status={tab}>
+                    {tab === "Pending Approval" ? "In review" : tab}
+                  </span>
+                  <b>{money(Number(v.amount))}</b>
+                </button>
+              ))}
+              {!shown.length && (
+                <p className="nochart">No payments match these filters.</p>
+              )}
+              {shown.length > limit && (
+                <button className="more" onClick={() => setLimit(limit + 12)}>
+                  Show more payments
+                </button>
+              )}
+            </div>
+            {current && (
+              <dialog
+                className="voucher"
+                id="voucher"
+                ref={detail}
+                aria-label="Payment details"
+              >
+                <button
+                  className="corner"
+                  aria-label="Close details"
+                  onClick={() => detail.current?.close()}
+                >
+                  <X />
+                </button>
+                <small>
+                  {current.voucher_number} ·{" "}
+                  {short(dateKey(new Date(current.created_at)))}
+                </small>
+                <h2><Portrait person={current.customers} size={42} />{current.customers?.full_name}</h2>
+                <small>
+                  {byId.get(current.loan_id)?.loan_id} · {tab}
+                </small>
+                <strong>{money(+current.amount)}</strong>
+                <div className="between">
+                  Method <b>{current.payment_mode}</b>
+                </div>
+                {current.payment_mode === "Split" && (
+                  <>
+                    <div className="between">
+                      Cash <b>{money(+current.cash_amount)}</b>
+                    </div>
+                    <div className="between">
+                      UPI <b>{money(+current.upi_amount)}</b>
+                    </div>
+                  </>
+                )}
+                <Link href={"/collections/" + current.id}>
+                  View voucher <ArrowRight size={15} />
+                </Link>
+                {manager && tab === "Pending Approval" && (
+                  <Link href={"/approvals#voucher-" + current.id}>
+                    Review payment <ArrowRight size={15} />
+                  </Link>
+                )}
+                {tab === "Draft" && (
+                  <Link href="/collections">
+                    Manage drafts <ArrowRight size={15} />
+                  </Link>
+                )}
+              </dialog>
+            )}
+          </div>
+        </FocusCard>
+      </div>
+      <div className="between foot">
+        <span>
+          {active.length} active loans ·{" "}
+          {money(active.reduce((a, l) => a + Number(l.principal_amount), 0))}{" "}
+          original principal
+        </span>
+
       </div>
     </div>
-  )
+  );
 }

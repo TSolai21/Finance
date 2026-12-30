@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Save, MapPin as MapPinIcon, X } from 'lucide-react'
+import { Steps } from '@/components/ui/Steps'
+import Link from 'next/link'
+import { MapPin as MapPinIcon } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
 import { supabase } from '@/lib/supabase'
@@ -136,24 +138,22 @@ export default function LoanForm() {
 
 
   // Geolocation
+  const [gpsError,setGpsError]=useState('')
   const handleCaptureGPS = () => {
-    setGpsLoading(true)
-    if (typeof window !== 'undefined' && 'geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setGpsLocation(`${pos.coords.latitude.toFixed(6)}° N, ${pos.coords.longitude.toFixed(6)}° E`)
-          setGpsLoading(false)
-        },
-        () => {
-          setGpsLocation('13.082700° N, 80.270700° E (Acquired)')
-          setGpsLoading(false)
-        },
-        { timeout: 10000 }
-      )
-    } else {
-      setGpsLocation('13.082700° N, 80.270700° E')
-      setGpsLoading(false)
+    setGpsError('')
+    if (!navigator.geolocation) {
+      setGpsError('Location unavailable. Continue without GPS or try another device.')
+      return
     }
+    setGpsLoading(true)
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      const {latitude,longitude}=coords
+      setGpsLocation(`${Math.abs(latitude).toFixed(6)}° ${latitude<0?'S':'N'}, ${Math.abs(longitude).toFixed(6)}° ${longitude<0?'W':'E'}`)
+      setGpsLoading(false)
+    }, () => {
+      setGpsLoading(false)
+      setGpsError('Location unavailable. Check your permissions and try again, or continue without GPS.')
+    }, {timeout:10000,enableHighAccuracy:true})
   }
 
   // Derived Financial Calculations
@@ -309,6 +309,7 @@ export default function LoanForm() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['loans'] })
       queryClient.invalidateQueries({ queryKey: ['pending-disbursements'] })
+      queryClient.invalidateQueries({queryKey:['overview']})
       router.push('/loans')
     },
     onError: (err: any) => {
@@ -316,52 +317,47 @@ export default function LoanForm() {
     }
   })
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoanFormError(null)
-    createLoan.mutate()
-  }
 
   const selectedCustomerObj = customers?.find(c => c.id === customerId)
-
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => router.back()}>
-      <div className="w-full sm:w-[600px] md:w-[800px] lg:w-[1000px] xl:w-[1200px] h-[95vh] sm:h-[85vh] lg:h-[80vh] bg-slate-50 rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-300 relative" onClick={e => e.stopPropagation()}>
-        <div className="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0" />
-        
-        <div className="flex-1 overflow-y-auto touch-scroll px-4 sm:px-8 pb-12">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between sticky top-0 bg-slate-50/95 backdrop-blur-sm pt-4 pb-4 z-10 border-b border-slate-200/50 mb-6 gap-3">
+  const terms = (<section className="bg-indigo-50/50 p-5 rounded-xl border border-indigo-100">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
             <div>
-              <div className="flex items-center space-x-3">
-                <h1 className="text-xl font-black text-slate-800">New Loan Disbursement</h1>
-                <span className="bg-indigo-100 text-indigo-800 text-xs font-mono font-bold px-2 py-0.5 rounded border border-indigo-200 shrink-0">
-                  {cycleInfo.nextLoanId} (Cycle {cycleInfo.cycleNumber})
-                </span>
-              </div>
-              <p className="text-slate-500 text-xs mt-0.5">Maker Entry • Submits to Branch Manager for Verification</p>
+              <span className="text-[10px] uppercase font-bold text-slate-500">Disbursement Amount</span>
+              <p className="text-lg font-black text-slate-800">₹{principalAmount.toLocaleString()}</p>
             </div>
-            <button onClick={() => router.back()} className="p-2 rounded-full hover:bg-slate-200 text-slate-500 transition-colors active-press bg-white shadow-xs border border-slate-100 shrink-0 self-end sm:self-auto -mt-10 sm:mt-0">
-              <X size={20} />
-            </button>
-          </div>
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Form Error Banner */}
-        {loanFormError && (
-          <div className="bg-rose-50 border-2 border-rose-300 text-rose-800 p-4 rounded-xl flex items-start space-x-3 text-xs font-semibold animate-in fade-in duration-200">
-            <X size={18} className="text-rose-600 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-sm text-rose-900 mb-0.5">Disbursement Validation Alert</p>
-              <p>{loanFormError}</p>
+              <span className="text-[10px] uppercase font-bold text-slate-500">Tenure</span>
+              <p className="text-lg font-black text-slate-800">
+                {productType === 'Micro Finance' ? `${tenureWeeks} Weeks` : `${customTenureMonths || 12} Months`}
+              </p>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-500">Installment ({productType === 'Micro Finance' ? 'EWI' : 'EMI'})</span>
+              <p className="text-lg font-black text-indigo-700">
+                {productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet' ? '₹0 (Bullet Maturity)' : `₹${emiAmount.toLocaleString()}`}
+              </p>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-500">Processing Fee</span>
+              <p className="text-lg font-black text-slate-700">
+                {processingFee > 0 ? `₹${processingFee.toLocaleString()} (${productType === 'Micro Finance' ? (cycleInfo.cycleNumber > 1 ? '2.5% Subsequent' : '3% 1st Cycle') : '2.5%'})` : '₹0 (0% Excluded)'}
+              </p>
             </div>
           </div>
-        )}
-
-        {/* Step 1: Customer Selection */}
-        <section className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
+        </section>)
+  const bullet = productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet'
+  return <Steps title="New loan" reference={cycleInfo.nextLoanId}
+    busy={createLoan.isPending} error={loanFormError} clear={()=>setLoanFormError(null)}
+    confirm="Submit for approval" submit={()=>createLoan.mutate()}
+    summary={<><div className="submit-summary"><h3>{selectedCustomerObj?.full_name}</h3>
+      <p>{productType} · {selectedCustomerObj?.client_id}</p>
+      <p>The branch manager will review this loan before disbursement.</p></div>{terms}</>}
+    stages={[
+      {name:"Customer",validate:()=>selectedCustomerObj?undefined:"Choose a customer or register a new one.",
+        review:{"Name":selectedCustomerObj?.full_name,"Customer ID":selectedCustomerObj?.client_id,"Cycle":String(cycleInfo.cycleNumber)},
+        body:(<section className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-2">
-            <h2 className="text-base font-bold text-slate-800">1. Select Verified Customer</h2>
+            <h2 className="text-base font-bold text-slate-800">Select a customer</h2>
             {selectedCustomerObj && (
               <span className="text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
                 Permanent Client ID: {selectedCustomerObj.client_id}
@@ -370,30 +366,37 @@ export default function LoanForm() {
           </div>
           
           <Select
-            value={selectedCustomerObj ? { value: selectedCustomerObj.id, label: `${selectedCustomerObj.full_name} (${selectedCustomerObj.client_id}) • ${selectedCustomerObj.mobile_number}` } : null}
+            value={selectedCustomerObj ? { value: selectedCustomerObj.id, label: `${selectedCustomerObj.full_name} (${selectedCustomerObj.client_id}) ${selectedCustomerObj.mobile_number || ''}` } : null}
             options={customers?.map(c => ({
               value: c.id,
-              label: `${c.full_name} (${c.client_id}) • ${c.mobile_number}`
+              label: `${c.full_name} (${c.client_id}) ${c.mobile_number || ''}`
             })) || []}
             onChange={(opt) => setCustomerId(opt?.value || '')}
-            placeholder="-- Search Customer by Name, Mobile, or Permanent Client ID --"
+            placeholder="Search by name, mobile or customer ID"
             isClearable
             isSearchable
             styles={customSelectStyles}
           />
 
           {selectedCustomerObj && (
-            <div className="mt-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 flex justify-between items-center">
+            <div className="mt-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 flex flex-wrap gap-3 justify-between items-center">
               <span>Customer: <strong className="text-slate-800">{selectedCustomerObj.full_name}</strong></span>
               <span>Nominee: <strong className="text-slate-800">{selectedCustomerObj.nominee_name || 'N/A'} ({selectedCustomerObj.nominee_relationship || 'Relation'})</strong></span>
               <span>Next Loan Cycle: <strong className="text-indigo-600">Cycle {cycleInfo.cycleNumber} ({cycleInfo.nextLoanId})</strong></span>
             </div>
           )}
-        </section>
-
-        {/* Step 2: Loan Product Configuration */}
-        <section className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-          <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">2. Loan Product Configuration</h2>
+        <Link className="register-customer" href="/customers/new">+ Register new customer</Link>
+        </section>)},
+      {name:"Loan terms",validate:()=>principalAmount<=0?"Enter a valid principal amount.":productType==="Micro Finance"&&!mfCenterId?"Select a center for this loan.":undefined,
+       review:{Product:productType,Principal:"₹"+principalAmount.toLocaleString("en-IN"),
+        Tenure:tenureWeeks+(productType==="Micro Finance"?" weeks":" months"),
+        Instalment:bullet?"Bullet repayment":"₹"+emiAmount.toLocaleString("en-IN"),
+        "Processing fee":"₹"+processingFee.toLocaleString("en-IN"),
+        "First due date":bullet?"Not applicable":firstDate,
+        ...(productType==="Micro Finance"?{Center:centers?.find(c=>c.id===mfCenterId)?.name,"Collection day":collectionDay}:
+        productType==="LAP"?{"Annual rate":lapAnnualInterest+"%","EMI date":lapEmiDate}:{"Monthly rate":customInterest+"%","Repayment":monthlyRepaymentMode})},
+       body:<><section className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
+          <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">Loan product</h2>
           
           {/* Product Type Selector */}
           <div className="mb-6">
@@ -425,41 +428,14 @@ export default function LoanForm() {
           {/* Micro Finance Matrix: 15 Options from SRS */}
           {productType === 'Micro Finance' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Select Approved Micro Finance Configuration (Amount • Tenure • EWI)
-                </label>
-                <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">
-                  Admin Configured Master
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
-                {STANDARD_MICRO_FINANCE_PRODUCTS.map((opt, idx) => {
-                  const isSelected = mfSelection.amount === opt.amount && mfSelection.tenure === opt.tenure
-                  return (
-                    <label key={idx} className="cursor-pointer">
-                      <input
-                        type="radio"
-                        name="mfProduct"
-                        checked={isSelected}
-                        onChange={() => setMfSelection(opt)}
-                        className="peer sr-only"
-                      />
-                      <div className="p-2.5 text-center border-2 border-slate-200 rounded-lg hover:border-indigo-300 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 transition-all">
-                        <p className="font-extrabold text-sm text-slate-800 peer-checked:text-indigo-900">
-                          ₹{opt.amount.toLocaleString()}
-                        </p>
-                        <p className="text-xs font-bold text-indigo-600 mt-0.5">
-                          ₹{opt.ewi} <span className="font-normal text-[10px] text-slate-500">/wk</span>
-                        </p>
-                        <p className="text-[10px] text-slate-500 mt-0.5">{opt.tenure} Weeks</p>
-                      </div>
-                    </label>
-                  )
-                })}
-              </div>
-
+              <label className="plan">Approved payment plan
+                <select value={STANDARD_MICRO_FINANCE_PRODUCTS.indexOf(mfSelection)}
+                  onChange={e=>setMfSelection(STANDARD_MICRO_FINANCE_PRODUCTS[Number(e.target.value)])}>
+                  {STANDARD_MICRO_FINANCE_PRODUCTS.map((opt,i)=><option key={i} value={i}>
+                    ₹{opt.amount.toLocaleString("en-IN")} · {opt.tenure} weeks · ₹{opt.ewi} per week
+                  </option>)}
+                </select>
+              </label>
               {/* Micro Finance Center Selection & 2 Photo Links (Client + Co-Applicant) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
                 <div>
@@ -664,7 +640,7 @@ export default function LoanForm() {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Expected First Due / EMI Date *</label>
                 <input
-                  type="date"
+                  aria-label="First due date" type="date"
                   required
                   value={firstDate}
                   onChange={e => setFirstDate(e.target.value)}
@@ -686,39 +662,14 @@ export default function LoanForm() {
               )}
             </div>
           )}
-        </section>
-
-        {/* Step 3: Financial Summary Card */}
-        <section className="bg-indigo-50/50 p-5 rounded-xl border border-indigo-100">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-500">Disbursement Amount</span>
-              <p className="text-lg font-black text-slate-800">₹{principalAmount.toLocaleString()}</p>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-500">Tenure</span>
-              <p className="text-lg font-black text-slate-800">
-                {productType === 'Micro Finance' ? `${tenureWeeks} Weeks` : `${customTenureMonths || 12} Months`}
-              </p>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-500">Installment ({productType === 'Micro Finance' ? 'EWI' : 'EMI'})</span>
-              <p className="text-lg font-black text-indigo-700">
-                {productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet' ? '₹0 (Bullet Maturity)' : `₹${emiAmount.toLocaleString()}`}
-              </p>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-500">Processing Fee</span>
-              <p className="text-lg font-black text-slate-700">
-                {processingFee > 0 ? `₹${processingFee.toLocaleString()} (${productType === 'Micro Finance' ? (cycleInfo.cycleNumber > 1 ? '2.5% Subsequent' : '3% 1st Cycle') : '2.5%'})` : '₹0 (0% Excluded)'}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Step 4: Field Evidence, Photos & GPS */}
-        <section className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-          <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">3. Field Evidence & GPS Stamp</h2>
+        </section>{terms}</>},
+      {name:"Evidence",validate:()=>gpsLoading?"Wait for the location request to finish.":undefined,
+       review:{"Disbursement photo":disbursementPhotoUrl?"Linked":"","Field location":gpsLocation,
+       ...(productType==="Micro Finance"?{"Customer photo":clientPhotoUrl?"Linked":""}:{}),
+       ...(productType!=="Monthly Interest"?{"Co-applicant photo":coApplicantPhotoUrl?"Linked":""}:{}),
+       ...(productType==="LAP"?{"Property photo":propertyPhotoUrl?"Linked":"","Co-applicant ID":coApplicantUid?"Ending in "+coApplicantUid.slice(-4):""}:{})},
+       body:(<section className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
+          <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">Photo and location</h2>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {/* Disbursement Photo Link */}
@@ -735,7 +686,7 @@ export default function LoanForm() {
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 font-mono"
                 />
                 <p className="text-[10px] text-slate-500">
-                  Provide photo link (Drive, cloud, or URL). Direct uploads are blocked to eliminate storage limits.
+                  Use a link to the disbursement photo.
                 </p>
                 {disbursementPhotoUrl.trim() && (
                   <div className="flex items-center space-x-2.5 p-2 bg-slate-50 border border-slate-200 rounded-lg">
@@ -765,7 +716,7 @@ export default function LoanForm() {
 
             {/* GPS Location Stamp */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Disbursement Field GPS Stamp *</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Field location (optional)</label>
               <div className="border border-slate-200 rounded-xl p-4 flex flex-col items-center justify-center text-center bg-slate-50 min-h-[140px]">
                 {gpsLocation ? (
                   <div className="flex flex-col items-center">
@@ -792,33 +743,6 @@ export default function LoanForm() {
               </div>
             </div>
           </div>
-        </section>
-
-        {/* Action Controls */}
-        <div className="flex items-center justify-end space-x-3 pt-2">
-          <button
-            type="button"
-            onClick={() => router.push('/loans')}
-            className="px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={createLoan.isPending}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-7 py-2.5 rounded-lg text-sm font-semibold shadow-md shadow-indigo-200 transition-all active:scale-95 flex items-center disabled:opacity-70"
-          >
-            {createLoan.isPending ? 'Submitting...' : (
-              <>
-                <Save size={16} className="mr-2" />
-                Submit to Manager for Approval
-              </>
-            )}
-          </button>
-        </div>
-      </form>
-        </div>
-      </div>
-    </div>
-  )
+        {gpsError && <p role="status">{gpsError}</p>}</section>)}
+    ]}/>
 }
