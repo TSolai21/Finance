@@ -578,10 +578,6 @@
   padding: 28px;
   border-radius: 25px;
 }
-.voucher::backdrop {
-  background: #061b1450;
-  backdrop-filter: blur(4px);
-}
 .ram .voucher .corner {
   float: right;
 }

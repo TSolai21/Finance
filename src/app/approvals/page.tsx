@@ -823,7 +823,7 @@ export default function Approvals() {
 
       {/* INSPECTION MODAL: Disbursement Checker & First EMI Setup */}
       {inspectModalOpen && selectedDisbursement && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 modal-overlay flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
               <div>
@@ -1029,7 +1029,7 @@ export default function Approvals() {
 
       {/* INSPECTION MODAL: Collection Voucher Inspector & WhatsApp Dispatch */}
       {inspectModalOpen && selectedCollection && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-stretch justify-end z-50 ram-inspect">
+        <div className="fixed inset-0 modal-overlay flex items-end sm:items-stretch justify-end z-50 ram-inspect">
           <div
             role="dialog"
             aria-label="Review payment"
@@ -1167,7 +1167,7 @@ export default function Approvals() {
 
       {/* REJECTION REASON MODAL (SRS Section 9 & 14: Mandatory Rejection Reason) */}
       {rejectModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 modal-overlay flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
             <h3 className="text-base font-bold text-rose-700 flex items-center mb-2">
               <XCircle size={18} className="mr-2" /> Mandatory Rejection Reason
@@ -1227,7 +1227,7 @@ export default function Approvals() {
 
       {/* WhatsApp Post-Collection Approval Confirmation Modal */}
       {postApprovalReceipt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center modal-overlay p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-emerald-200 text-center animate-in fade-in zoom-in-95 duration-150">
             <div className="h-14 w-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
               <MessageSquare size={30} />

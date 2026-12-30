@@ -461,7 +461,7 @@ export default function BranchCashManagement() {
 
       {/* Modal: Blocked Day-End Closure due to Pending Collections */}
       {dayEndBlockedModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center modal-overlay p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-rose-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start space-x-3 text-rose-600 mb-4">
               <AlertTriangle size={28} className="shrink-0 mt-0.5" />
@@ -510,7 +510,7 @@ export default function BranchCashManagement() {
 
       {/* Modal: Day-End Successfully Closed */}
       {dayEndSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center modal-overlay p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-emerald-200 text-center animate-in fade-in zoom-in-95 duration-150">
             <div className="h-14 w-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
               <CheckCircle2 size={32} />

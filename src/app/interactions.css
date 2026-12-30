@@ -51,7 +51,6 @@
 .focus-card button.enlarge:hover {color:white;background:#087d52}
 body:has(dialog.focus-view[open]) .premium-content {overflow:hidden}
 dialog.focus-view {margin:auto;border:none;position:fixed;background:var(--surface, #fff);color:var(--foreground, #14221b);border-radius:28px;max-height:88dvh;width:min(680px,94vw);max-width:94vw;box-shadow:0 30px 100px #031e1640;overflow:auto;overscroll-behavior:contain;padding:0;scrollbar-width:thin;cursor:default}
-dialog.focus-view::backdrop {background:#071d18a1;backdrop-filter:blur(6px)}
 dialog.focus-view>header {padding:14px 22px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5;background:var(--surface, white);border-bottom:1px solid var(--edge, #edf0ee);font-weight:550;font-size:15px}
 .focus-view>header button {height:38px;width:38px;border-radius:50%;display:grid;place-items:center;background:var(--field, #eff4f1)}
 .focus-view>header button:hover {background:var(--tint, #ddede4)}

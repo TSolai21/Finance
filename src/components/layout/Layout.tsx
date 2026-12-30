@@ -263,7 +263,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Profile Modal (Bottom Sheet style on Mobile) */}
         {isProfileModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center modal-overlay animate-in fade-in duration-200"
             onClick={() => setIsProfileModalOpen(false)}
           >
             <div

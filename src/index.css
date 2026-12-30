@@ -132,9 +132,6 @@ input::placeholder {
   padding: 26px;
   box-shadow: 0 14px 64px #03182f2e;
 }
-.pay-review::backdrop {
-  background: #0c223c85;
-}
 .pay-review h2 {
   font-size: 22px;
   font-weight: 650;
@@ -397,10 +394,6 @@ body {
   border-radius: 22px;
   color: var(--foreground, #14241a);
 }
-.jump::backdrop {
-  background: #0c241c52;
-  backdrop-filter: blur(4px);
-}
 .jump > div {
   gap: 10px;
   border-bottom: 1px solid var(--edge, #e3ebe6);
@@ -658,3 +651,10 @@ body .ram .item b {font-weight:550}
 body .ram .item small {font-size:12px}
 body .ram .heading :is(select,summary,.primary),body .ram :is(.tabs,.timeTabs) button {font-weight:540}
 @media(max-width:720px){body .ram .item {font-size:13px}body .ram .item small{font-size:11px}}
+
+
+/* The profile sheet and native dialogs share one backdrop. */
+.modal-overlay,
+dialog::backdrop {
+  @apply bg-slate-900/40 backdrop-blur-sm;
+}
