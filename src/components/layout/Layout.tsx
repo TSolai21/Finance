@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountDialog } from "./AccountDialog";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
@@ -24,7 +25,6 @@ import {
   LogOut,
   PlusCircle,
   IndianRupee,
-  User,
   Building,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -33,13 +33,13 @@ import { useAppStore } from "@/store/appStore";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const [tip, setTip] = useState<{ label: string; left: number; top: number } | null>(null);
   const search = useRef<HTMLDialogElement>(null);
   const [term, setTerm] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   const pathname = usePathname();
-  const signOut = useAppStore((state) => state.signOut);
   const user = useAppStore((state) => state.user);
   const setProfile = useAppStore((state) => state.setProfile);
 
@@ -73,6 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     scroll.current?.scrollTo(0, 0);
     search.current?.close();
     setTerm("");
+    setTip(null);
   }, [pathname]);
   const elevated = role === "Admin" || role === "Manager";
   const primary = [
@@ -100,10 +101,48 @@ export function Layout({ children }: { children: React.ReactNode }) {
     url === "/"
       ? pathname === "/"
       : pathname === url || pathname.startsWith(url + "/");
+  function hideTip() {
+    setTip(null);
+  }
+  useEffect(() => {
+    if (!tip) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape") hideTip();
+    }
+    window.addEventListener("keydown", dismiss);
+    window.addEventListener("resize", hideTip);
+    return () => {
+      window.removeEventListener("keydown", dismiss);
+      window.removeEventListener("resize", hideTip);
+    };
+  }, [tip]);
+
+  function shortcut(label: string) {
+    function show(element: HTMLElement) {
+      const rect = element.getBoundingClientRect();
+      setTip({
+        label,
+        left: rect.right + 14,
+        top: Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2)),
+      });
+    }
+    return {
+      "aria-label": label,
+      onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+        if (e.pointerType !== "touch") show(e.currentTarget);
+      },
+      onPointerLeave: hideTip,
+      onFocus: (e: React.FocusEvent<HTMLElement>) => {
+        if (e.currentTarget.matches(":focus-visible")) show(e.currentTarget);
+      },
+      onBlur: hideTip,
+      onPointerDown: hideTip,
+    };
+  }
+
   const rail = (name: string, url: string, icon: React.ReactNode) => (
     <Link
-      aria-label={name}
-      title={name}
+      {...shortcut(name)}
       aria-current={selected(url) ? "page" : undefined}
       href={url}
     >
@@ -181,7 +220,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         ))}
         {!results.length && <p>No matching pages</p>}
       </dialog>
-      <aside className="toolrail" aria-label="Shortcuts">
+      <aside className="toolrail" aria-label="Shortcuts" onScroll={hideTip} onClick={hideTip}>
         <div>
           {rail("Overview", "/", <LayoutGrid size={18} />)}
           {rail("Reporting", "/reports", <ChartNoAxesCombined size={18} />)}
@@ -199,14 +238,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {role === "Admin" &&
             rail("Settings", "/settings", <Settings size={18} />)}
           <button
-            title="Account and sign out"
-            aria-label="Account and sign out"
+            {...shortcut("Account and sign out")}
             onClick={() => setIsProfileModalOpen(true)}
           >
             <LogOut size={18} />
           </button>
         </div>
       </aside>
+      {tip && (
+        <span key={tip.label} className="rail-tip" role="tooltip"
+          style={{ left: tip.left, top: tip.top }}>
+          {tip.label}
+        </span>
+      )}
       <main className="min-w-0 overflow-hidden">
         <div key={pathname} ref={scroll} data-section={pathname.split("/")[1] || "home"} className="touch-scroll premium-content">
           {loadingProfile ? <ContentLoader label="Loading profile" /> : children}
@@ -260,135 +304,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
           )}
         </nav>
 
-        {/* Profile Modal (Bottom Sheet style on Mobile) */}
         {isProfileModalOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center modal-overlay animate-in fade-in duration-200"
-            onClick={() => setIsProfileModalOpen(false)}
-          >
-            <div
-              className="w-full sm:w-[400px] bg-white rounded-t-[32px] sm:rounded-[32px] p-6 pb-8 max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom-10 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mb-8 sm:hidden" />
-
-              <div className="flex flex-col items-center">
-                <Portrait person={account} size={96} />
-
-                <p className="text-[10px] font-bold text-slate-400 tracking-widest mt-3 uppercase">
-                  Account Profile
-                </p>
-                <h2 className="text-2xl font-black text-slate-900 mt-1">
-                  {profile?.full_name || "User"}
-                </h2>
-                <p className="text-sm text-slate-500 mt-0.5 font-medium">
-                  {user?.email}
-                </p>
-
-                {/* Role Badges */}
-                <div className="flex items-center justify-center space-x-2 mt-4">
-                  <span className="px-3 py-1.5 bg-slate-100 text-slate-700 text-[10px] font-bold uppercase rounded-lg border border-slate-200 tracking-wider">
-                    {role === "Staff"
-                      ? "Staff – Maker"
-                      : role === "Manager"
-                        ? "Manager – Checker"
-                        : role === "Admin"
-                          ? "Admin – Control"
-                          : role}
-                  </span>
-                  <span className="px-3 py-1.5 bg-slate-100 text-slate-700 text-[10px] font-bold uppercase rounded-lg border border-slate-200 tracking-wider">
-                    {profile?.branch_id || "MAIN BRANCH"}
-                  </span>
-                </div>
-
-                {/* Mobile Quick Navigation Grid */}
-                <div className="w-full mt-6 md:hidden">
-                  <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-2.5 text-center">
-                    Quick Menu
-                  </p>
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <Link
-                      href="/collections"
-                      onClick={() => setIsProfileModalOpen(false)}
-                      className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press"
-                    >
-                      <CreditCard size={18} className="text-indigo-600 mb-1" />
-                      <span>Collections</span>
-                    </Link>
-                    <Link
-                      href="/reports"
-                      onClick={() => setIsProfileModalOpen(false)}
-                      className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press"
-                    >
-                      <Activity size={18} className="text-indigo-600 mb-1" />
-                      <span>Reports</span>
-                    </Link>
-                    {(role === "Manager" || role === "Admin") && (
-                      <>
-                        <Link
-                          href="/cash-management"
-                          onClick={() => setIsProfileModalOpen(false)}
-                          className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press"
-                        >
-                          <IndianRupee
-                            size={18}
-                            className="text-emerald-600 mb-1"
-                          />
-                          <span>Cash Desk</span>
-                        </Link>
-                        <Link
-                          href="/approvals"
-                          onClick={() => setIsProfileModalOpen(false)}
-                          className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press"
-                        >
-                          <CheckCircle2
-                            size={18}
-                            className="text-amber-600 mb-1"
-                          />
-                          <span>Approvals</span>
-                        </Link>
-                        <Link
-                          href="/settings/branches"
-                          onClick={() => setIsProfileModalOpen(false)}
-                          className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press"
-                        >
-                          <Building size={18} className="text-blue-600 mb-1" />
-                          <span>Centers</span>
-                        </Link>
-                      </>
-                    )}
-                    {role === "Admin" && (
-                      <Link
-                        href="/settings"
-                        onClick={() => setIsProfileModalOpen(false)}
-                        className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-slate-700 font-semibold active-press"
-                      >
-                        <Settings size={18} className="text-slate-700 mb-1" />
-                        <span>Settings</span>
-                      </Link>
-                    )}
-                  </div>
-                </div>
-
-                {/* Action Button */}
-                <div className="w-full mt-6">
-                  <button
-                    onClick={signOut}
-                    className="w-full bg-rose-50 text-rose-600 hover:bg-rose-100 py-4 rounded-2xl flex items-center justify-center font-bold text-sm transition-colors active-press tracking-wide border border-rose-100"
-                  >
-                    <LogOut size={18} className="mr-2 stroke-[2.5]" /> SIGN OUT
-                  </button>
-                </div>
-
-                <button
-                  onClick={() => setIsProfileModalOpen(false)}
-                  className="w-full mt-5 text-center text-slate-400 hover:text-slate-600 font-bold text-[11px] tracking-wider uppercase py-2 active-press transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
+          <AccountDialog
+            account={account}
+            email={user?.email}
+            role={profile?.role}
+            branchId={profile?.branch_id}
+            loading={loadingProfile}
+            dismiss={() => setIsProfileModalOpen(false)}
+          />
         )}
       </main>
     </div>

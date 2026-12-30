@@ -658,3 +658,117 @@ body .ram .heading :is(select,summary,.primary),body .ram :is(.tabs,.timeTabs) b
 dialog::backdrop {
   @apply bg-slate-900/40 backdrop-blur-sm;
 }
+
+/* Render outside the scrolling shortcut rail so labels aren't clipped. */
+.rail-tip {
+  position: fixed;
+  z-index: 45;
+  pointer-events: none;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  background: #19191b;
+  color: #fafafa;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 18px;
+  box-shadow: 0 4px 16px #0002;
+}
+.rail-tip::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+[data-theme="dark"] .rail-tip {
+  color: var(--mint);
+  background: #303033;
+  box-shadow: 0 4px 18px #0005;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail-tip { animation: rail-tip-in 120ms ease-out both }
+  @keyframes rail-tip-in {
+    from { opacity: 0; transform: translate(-4px, -50%) }
+  }
+}
+@media (max-width: 767px) {
+  .rail-tip { display: none }
+}
+
+.account-panel {
+  --ap-text: var(--foreground,#131b17);
+  --ap-note: var(--secondary,#5b6861);
+  --ap-line: var(--edge,#e6ebe8);
+  --ap-fill: var(--field,#f5f7f6);
+  --ap-green: var(--mint,#087548);
+  margin:auto;
+  padding:0;
+  border:0;
+  width:min(414px,calc(100% - 32px));
+  max-width:none;
+  max-height:90dvh;
+  overflow:auto;
+  overscroll-behavior:contain;
+  border-radius:26px;
+  background:var(--surface,white);
+  color:var(--ap-text);
+  font-size:14px;
+  box-shadow:0 24px 80px #07130e30;
+}
+.account-panel :is(header,button,dt,dl > div,footer,a),.account-identity {
+  display:flex;align-items:center;gap:10px;
+}
+.account-panel header {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  justify-content:space-between;
+  background:linear-gradient(110deg,#05442e,#08774a);
+  color:white;
+  padding:14px 18px 42px 24px;
+}
+.account-panel header::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:repeating-radial-gradient(ellipse 155px 122px at 95% 150%,transparent 0 9px,#adffcb38 10px,transparent 11px);
+  mask-image:linear-gradient(90deg,transparent 18%,black);
+}
+.account-panel h2 {font-size:16px;font-weight:560;letter-spacing:-.025em}
+.account-panel button {justify-content:center;transition:background .15s}
+.account-panel header button {width:38px;height:38px;border-radius:50%;background:#ffffff21}
+.account-panel header button:hover {background:#ffffff36}
+.account-panel header button:focus-visible {outline-color:white!important}
+.account-body {padding:0 24px 22px}
+.account-identity {align-items:end;gap:15px;position:relative;margin-top:-29px;margin-bottom:22px}
+.account-identity .ram-portrait {align-self:start;box-shadow:0 0 0 4px var(--surface,white);border:0}
+.account-identity > div {min-width:0;overflow-wrap:anywhere;padding-top:39px}
+.account-identity h3 {font-size:21px;line-height:1.2;letter-spacing:-.04em;font-weight:640}
+.account-identity p {color:var(--ap-note);margin-top:3px;font-size:13px}
+.account-panel dl {background:var(--ap-fill);padding:0 16px;border-radius:16px}
+.account-panel dl > div {justify-content:space-between;min-height:50px;padding:10px 0}
+.account-panel dl > div + div {border-top:1px solid var(--ap-line)}
+.account-panel dt {color:var(--ap-note);flex:none}
+.account-panel dd {font-weight:550;text-align:right;overflow-wrap:anywhere;min-width:0}
+.account-panel :is(dt,a) svg {color:var(--ap-green)}
+.account-panel nav {display:none}
+.account-panel footer {margin-top:22px}
+.account-panel footer button {flex:1;min-height:45px;border-radius:14px;font-weight:570}
+.account-panel footer button:first-child {border:1px solid var(--ap-line)}
+.account-panel footer button:first-child:hover {background:var(--ap-fill)}
+.account-panel footer button:last-child,.account-panel [role="alert"] {color:#b52842;background:#fff0f2}
+[data-theme="dark"] .account-panel :is(footer button:last-child,[role="alert"]) {color:#ff9db1;background:#38232c}
+.account-panel footer button:last-child:hover {background:#b52842;color:white}
+.account-confirm {margin-top:18px;text-align:center;font-weight:580}
+.account-panel [role="alert"] {padding:12px;border-radius:12px;margin-top:10px}
+@media(max-width:767px) {
+  .account-panel {width:100%;margin:auto auto 0;max-height:94dvh;border-radius:24px 24px 0 0}
+  .account-body {padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+  .account-panel nav {display:grid;grid-template-columns:repeat(auto-fit,minmax(27%,1fr));gap:8px;margin-top:16px}
+  .account-panel a {justify-content:center;flex-direction:column;gap:6px;font-size:12px;font-weight:530;border:1px solid var(--ap-line);border-radius:14px;padding:12px 0}
+  .account-panel a:active {background:var(--ap-fill)}
+  .account-panel footer {margin-top:16px}
+}

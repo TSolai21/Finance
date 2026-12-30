@@ -27,7 +27,8 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   setProfile: (profile) => set({ profile }),
   signOut: async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
     useWorkspace.getState().reset();
     set({ user: null, profile: null });
   },
