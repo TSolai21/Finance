@@ -1,9 +1,10 @@
 "use client";
 
+import { confirmAction, notify, clearChanges, useWrite, Empty } from "@/components/ui/Feedback";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Portrait } from "@/components/ui/Portrait";
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { Plus, User, Building, MapPin, Search, Edit2, Trash2 } from 'lucide-react'
 import Select from 'react-select'
@@ -61,7 +62,8 @@ export default function UserManagement() {
   const { data: branches, isLoading: loadingBranches } = useQuery({
     queryKey: ['branches'],
     queryFn: async () => {
-      const { data } = await supabase.from('branches').select('*')
+      const { data,error } = await supabase.from('branches').select('*')
+      if(error)throw error
       return data || []
     }
   })
@@ -69,12 +71,13 @@ export default function UserManagement() {
   const { data: centers, isLoading: loadingCenters } = useQuery({
     queryKey: ['centers'],
     queryFn: async () => {
-      const { data } = await supabase.from('centers').select('*')
+      const { data,error } = await supabase.from('centers').select('*')
+      if(error)throw error
       return data || []
     }
   })
 
-  const createUser = useMutation({
+  const createUser = useWrite({
     mutationFn: async (user: any) => {
       // Create user in Auth
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -100,13 +103,14 @@ export default function UserManagement() {
       }
     },
     onSuccess: () => {
+      clearChanges();notify("User created",false);
       queryClient.invalidateQueries({ queryKey: ['users'] })
       setIsModalOpen(false)
       setFormData({ id: '', email: '', password: '', full_name: '', role: 'Staff', branch_id: '', center_id: '' })
     }
   })
 
-  const updateUser = useMutation({
+  const updateUser = useWrite({
     mutationFn: async (user: any) => {
       const payload: any = {
         full_name: user.full_name,
@@ -123,6 +127,7 @@ export default function UserManagement() {
       if (error) throw error
     },
     onSuccess: () => {
+      clearChanges();notify("User updated",false);
       queryClient.invalidateQueries({ queryKey: ['users'] })
       setIsModalOpen(false)
       setEditingUser(null)
@@ -144,21 +149,22 @@ export default function UserManagement() {
     setIsModalOpen(true)
   }
 
-  const deleteUser = useMutation({
+  const deleteUser = useWrite({
     mutationFn: async (userId: string) => {
       const { error } = await supabase.from('profiles').delete().eq('id', userId)
       if (error) throw error
     },
     onSuccess: () => {
+      clearChanges();notify("User deleted",false);
       queryClient.invalidateQueries({ queryKey: ['users'] })
     },
     onError: (err: any) => {
-      alert(`Failed to delete user: ${err.message || 'Cannot delete user with linked data'}`)
+      notify(`Failed to delete user: ${err.message || 'Cannot delete user with linked data'}`)
     }
   })
 
-  const handleDelete = (user: any) => {
-    if (confirm(`Are you sure you want to delete user "${user.full_name}"?`)) {
+  const handleDelete = async (user: any) => {
+    if (await confirmAction(`Are you sure you want to delete user "${user.full_name}"?`)) {
       deleteUser.mutate(user.id)
     }
   }
@@ -264,7 +270,7 @@ export default function UserManagement() {
                 </div>
               ))}
               {!filteredUsers?.length && (
-                <div className="p-8 text-center text-slate-400 text-xs">No users matching search.</div>
+                <Empty title="No matching users" detail="Try a different name or email."/>
               )}
             </div>
 

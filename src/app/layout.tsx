@@ -5,6 +5,8 @@ import './interactions.css'
 import './steps.css'
 import './theme.css'
 import './loaders.css'
+import './experience.css'
+import './finish.css'
 import { AppQueryProvider } from '@/lib/react-query'
 import { ClientLayout } from './ClientLayout'
 
@@ -42,9 +44,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `(() => {
           let theme;
           try { theme = localStorage.getItem("ram-finance-v2-theme") } catch {}
+          document.documentElement.dataset.palette=theme||"light";
+          try {document.documentElement.dataset.reduce=localStorage.getItem("ram21:reduce")||""} catch {}
           document.documentElement.dataset.theme =
-            theme === "dark" || theme === "light" ? theme :
-            matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            theme && theme !== "system" ? (theme==="dark"?"dark":"light") :
+            theme==="system" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         })()` }} />
       </head>
       <body className="antialiased ">

@@ -1,7 +1,9 @@
 "use client";
 
+import { useAmountPrivacy } from "@/store/amountPrivacy";
+import { Utilities, read, save } from "@/components/ui/Experience";
 import { AccountDialog } from "./AccountDialog";
-import { ContentLoader } from '@/components/ui/ContentLoader'
+import { ContentLoader } from "@/components/ui/ContentLoader";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 import { Portrait } from "@/components/ui/Portrait";
@@ -33,7 +35,12 @@ import { useAppStore } from "@/store/appStore";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const [tip, setTip] = useState<{ label: string; left: number; top: number } | null>(null);
+  const hideAmounts = useAmountPrivacy(s=>s.hidden);
+  const [tip, setTip] = useState<{
+    label: string;
+    left: number;
+    top: number;
+  } | null>(null);
   const search = useRef<HTMLDialogElement>(null);
   const [term, setTerm] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
@@ -70,11 +77,52 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [profile, setProfile]);
 
   useEffect(() => {
-    scroll.current?.scrollTo(0, 0);
+    const area = scroll.current;
+    const key = "scroll:" + user?.id + pathname;
+    const pos = Number(read(key));
+    if (area && pos) {
+      const restore = () => {
+        area.scrollTop = pos;
+        if (area.scrollTop >= pos - 1) observer.disconnect();
+      };
+      const observer = new ResizeObserver(restore);
+      const child = area.firstElementChild;
+      if (child) observer.observe(child);
+      restore();
+      setTimeout(() => observer.disconnect(), 1000);
+    }
     search.current?.close();
     setTerm("");
     setTip(null);
-  }, [pathname]);
+    let timer = 0;
+    const record = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(
+        () => save(key, String(area?.scrollTop || 0)),
+        100,
+      );
+    };
+    area?.addEventListener("scroll", record);
+    const open = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        setTerm("");
+        search.current?.showModal();
+        search.current?.querySelector("input")?.focus();
+      }
+    };
+    window.addEventListener("keydown", open);
+    return () => {
+      clearTimeout(timer);
+      if (area?.scrollTop) save(key, String(area.scrollTop));
+      area?.removeEventListener("scroll", record);
+      window.removeEventListener("keydown", open);
+    };
+  }, [pathname, user?.id]);
   const elevated = role === "Admin" || role === "Manager";
   const primary = [
     ["Dashboard", "/"],
@@ -123,7 +171,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
       setTip({
         label,
         left: rect.right + 14,
-        top: Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2)),
+        top: Math.max(
+          24,
+          Math.min(window.innerHeight - 24, rect.top + rect.height / 2),
+        ),
       });
     }
     return {
@@ -149,11 +200,62 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {icon}
     </Link>
   );
+  const [needle, setNeedle] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setNeedle(term.trim()), 220);
+    return () => clearTimeout(timer);
+  }, [term]);
+  const recentKey = "recent:" + user?.id;
+  const recent = read(recentKey).split(",").filter(Boolean);
+  useEffect(() => {
+    if (
+      /^\/customers\/[a-zA-Z0-9-]+$/.test(pathname) &&
+      pathname !== "/customers/new"
+    ) {
+      const id = pathname.split("/")[2];
+      save(
+        recentKey,
+        [id, ...recent.filter((x) => x !== id)].slice(0, 4).join(","),
+      );
+    }
+  }, [pathname, recentKey]);
+  const { data: matches = [], isFetching } = useQuery({
+    queryKey: ["quick21", user?.id, needle, recent.join(",")],
+    enabled: !!user && (needle.length >= 2 || recent.length > 0),
+    queryFn: async () => {
+      const q = needle.replace(/[^\p{L}\p{M}0-9 -]/gu, "").slice(0, 60);
+      if (needle && (!q || needle.length < 2)) return [];
+      const customers = supabase
+        .from("customers")
+        .select("id,full_name,client_id");
+      const [people, loans] = await Promise.all([
+        q
+          ? customers
+              .or("full_name.ilike.%" + q + "%,client_id.ilike.%" + q + "%")
+              .limit(5)
+          : customers.in("id", recent),
+        q
+          ? supabase
+              .from("loans")
+              .select("id,loan_id")
+              .ilike("loan_id", "%" + q + "%")
+              .limit(4)
+          : { data: [],error:null },
+      ]);
+      if(people.error||loans.error)throw people.error||loans.error;return [
+        ...(people.data || []).sort((a,b)=>q?0:recent.indexOf(a.id)-recent.indexOf(b.id)).map((c) => [
+          c.full_name + " · " + c.client_id,
+          "/customers/" + c.id,
+        ]),
+        ...(loans.data || []).map((l) => [l.loan_id, "/loans/" + l.id]),
+      ];
+    },
+  });
   const results = sections.filter(([name]) =>
     name.toLowerCase().includes(term.toLowerCase()),
   );
   return (
-    <div className="premium h-screen">
+    <div className="premium h-screen" data-hide-amounts={hideAmounts}>
       <header className="topline">
         <Link href="/" aria-label="RAM Finance home">
           <BrandLogo />
@@ -170,9 +272,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="utilities">
+          <Utilities />
           <ThemeToggle />
           <button
-            title="Find a page"
+            title="Search (Ctrl / ⌘ K)"
             aria-label="Find a page"
             onClick={() => {
               setTerm("");
@@ -202,7 +305,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <input
             type="search"
             aria-label="Page name"
-            placeholder="Find a page or action"
+            placeholder="Borrower, loan ID or page"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                search.current?.close();
+              }
+              if (e.key === "Enter")
+                search.current?.querySelector("a")?.click();
+            }}
             value={term}
             onChange={(e) => setTerm(e.target.value)}
           />
@@ -213,14 +324,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <X size={18} />
           </button>
         </div>
+        {needle === term.trim() && matches.length > 0 && (
+          <>
+            <small className="px-4">
+              {needle ? "Borrowers & loans" : "Recently viewed"}
+            </small>
+            {matches.map(([name, url]) => (
+              <Link
+                key={url}
+                href={url}
+                onClick={() => search.current?.close()}
+              >
+                {name}
+              </Link>
+            ))}
+          </>
+        )}
         {results.map(([name, url]) => (
           <Link key={url} href={url} onClick={() => search.current?.close()}>
             {name}
           </Link>
         ))}
-        {!results.length && <p>No matching pages</p>}
+        {!results.length && !matches.length && (
+          <p>{isFetching ? "Searching…" : "No matches"}</p>
+        )}
       </dialog>
-      <aside className="toolrail" aria-label="Shortcuts" onScroll={hideTip} onClick={hideTip}>
+      <aside
+        className="toolrail"
+        aria-label="Shortcuts"
+        onScroll={hideTip}
+        onClick={hideTip}
+      >
         <div>
           {rail("Overview", "/", <LayoutGrid size={18} />)}
           {rail("Reporting", "/reports", <ChartNoAxesCombined size={18} />)}
@@ -246,14 +380,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       {tip && (
-        <span key={tip.label} className="rail-tip" role="tooltip"
-          style={{ left: tip.left, top: tip.top }}>
+        <span
+          key={tip.label}
+          className="rail-tip"
+          role="tooltip"
+          style={{ left: tip.left, top: tip.top }}
+        >
           {tip.label}
         </span>
       )}
       <main className="min-w-0 overflow-hidden">
-        <div key={pathname} ref={scroll} data-section={pathname.split("/")[1] || "home"} className="touch-scroll premium-content">
-          {loadingProfile ? <ContentLoader label="Loading profile" /> : children}
+        <div
+          key={pathname}
+          ref={scroll}
+          data-section={pathname.split("/")[1] || "home"}
+          className="touch-scroll premium-content"
+        >
+          {loadingProfile ? (
+            <ContentLoader label="Loading profile" />
+          ) : (
+            children
+          )}
         </div>
         {/* Mobile-First Native Floating Dock Tab Bar */}
         <nav className="phoneDock md:hidden fixed bottom-0 left-0 right-0 h-[calc(62px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-white/92 backdrop-blur-xl border-t border-slate-200/80 flex items-center justify-around px-2 z-40 shadow-[0_-4px_25px_rgba(0,0,0,0.06)]">
@@ -346,8 +493,10 @@ function MobileNavItem({
       >
         {label}
       </span>
-      <span aria-hidden="true"
-        className={`w-1.5 h-1.5 rounded-full bg-indigo-600 -mb-1 mt-0.5 ${active ? "opacity-100" : "opacity-0"}`} />
+      <span
+        aria-hidden="true"
+        className={`w-1.5 h-1.5 rounded-full bg-indigo-600 -mb-1 mt-0.5 ${active ? "opacity-100" : "opacity-0"}`}
+      />
     </Link>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
+import { confirmAction, notify, clearChanges, useWrite } from "@/components/ui/Feedback";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { Plus, Building, MapPin, Search, Edit2, Trash2 } from 'lucide-react'
 import Select from 'react-select'
@@ -34,7 +35,8 @@ export default function BranchManagement() {
   const { data: branches, isLoading: loadingBranches } = useQuery({
     queryKey: ['branches'],
     queryFn: async () => {
-      const { data } = await supabase.from('branches').select('*').order('name')
+      const { data,error } = await supabase.from('branches').select('*').order('name')
+      if(error)throw error
       return data || []
     }
   })
@@ -42,36 +44,43 @@ export default function BranchManagement() {
   const { data: centers, isLoading: loadingCenters } = useQuery({
     queryKey: ['centers'],
     queryFn: async () => {
-      const { data } = await supabase.from('centers').select('*, branches(name)').order('name')
+      const { data,error } = await supabase.from('centers').select('*, branches(name)').order('name')
+      if(error)throw error
       return data || []
     }
   })
 
-  const saveBranch = useMutation({
+  const saveBranch = useWrite({
     mutationFn: async (branch: any) => {
       const payload = { name: branch.name, code: branch.code }
       if (branch.id) {
-        await supabase.from('branches').update(payload).eq('id', branch.id)
+        const {error}=await supabase.from('branches').update(payload).eq('id', branch.id)
+        if(error)throw error
       } else {
-        await supabase.from('branches').insert(payload)
+        const {error}=await supabase.from('branches').insert(payload)
+        if(error)throw error
       }
     },
     onSuccess: () => {
+      clearChanges();notify("Branch saved",false);
       queryClient.invalidateQueries({ queryKey: ['branches'] })
       setIsBranchModalOpen(false)
     }
   })
 
-  const saveCenter = useMutation({
+  const saveCenter = useWrite({
     mutationFn: async (center: any) => {
       const payload = { name: center.name, branch_id: center.branch_id, meeting_day: center.meeting_day }
       if (center.id) {
-        await supabase.from('centers').update(payload).eq('id', center.id)
+        const {error}=await supabase.from('centers').update(payload).eq('id', center.id)
+        if(error)throw error
       } else {
-        await supabase.from('centers').insert(payload)
+        const {error}=await supabase.from('centers').insert(payload)
+        if(error)throw error
       }
     },
     onSuccess: () => {
+      clearChanges();notify("Center saved",false);
       queryClient.invalidateQueries({ queryKey: ['centers'] })
       setIsCenterModalOpen(false)
     }
@@ -99,32 +108,32 @@ export default function BranchManagement() {
     setIsCenterModalOpen(true)
   }
 
-  const deleteBranch = useMutation({
+  const deleteBranch = useWrite({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from('branches').delete().eq('id', id)
       if (error) throw error
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['branches'] }),
-    onError: (err: any) => alert(`Failed to delete branch: ${err.message || 'Cannot delete branch with active centers or staff'}`)
+    onSuccess: () => {notify('Branch deleted',false);return queryClient.invalidateQueries({ queryKey: ['branches'] })},
+    onError: (err: any) => notify(`Failed to delete branch: ${err.message || 'Cannot delete branch with active centers or staff'}`)
   })
 
-  const handleDeleteBranch = (branch: any) => {
-    if (confirm(`Are you sure you want to delete branch "${branch.name}" (${branch.code})? This will also remove its associated centers.`)) {
+  const handleDeleteBranch = async (branch: any) => {
+    if (await confirmAction(`Are you sure you want to delete branch "${branch.name}" (${branch.code})? This will also remove its associated centers.`)) {
       deleteBranch.mutate(branch.id)
     }
   }
 
-  const deleteCenter = useMutation({
+  const deleteCenter = useWrite({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from('centers').delete().eq('id', id)
       if (error) throw error
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['centers'] }),
-    onError: (err: any) => alert(`Failed to delete center: ${err.message || 'Cannot delete center with active loans or customers'}`)
+    onSuccess: () => {notify('Center deleted',false);return queryClient.invalidateQueries({ queryKey: ['centers'] })},
+    onError: (err: any) => notify(`Failed to delete center: ${err.message || 'Cannot delete center with active loans or customers'}`)
   })
 
-  const handleDeleteCenter = (center: any) => {
-    if (confirm(`Are you sure you want to delete center "${center.name}"?`)) {
+  const handleDeleteCenter = async (center: any) => {
+    if (await confirmAction(`Are you sure you want to delete center "${center.name}"?`)) {
       deleteCenter.mutate(center.id)
     }
   }

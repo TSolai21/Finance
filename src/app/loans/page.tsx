@@ -1,12 +1,15 @@
 "use client";
 
+import { confirmAction, notify, clearChanges, useWrite } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Register } from "@/components/ui/Register";
 import { PersonName } from "@/components/ui/Portrait";
+import {useFilter} from "@/components/ui/Experience"
 import { useState, useMemo } from 'react'
 import { FileText, Plus, Search, Trash2, Printer, X, Edit2, Eye, Ban, ShieldAlert } from 'lucide-react'
 import Link from 'next/link';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
 import { customSelectStyles } from '@/components/ui/SelectStyles'
 import { supabase } from '@/lib/supabase'
@@ -38,13 +41,14 @@ function formatCardDate(dateStr: string) {
 }
 
 export default function Loans() {
+  const { displayMoney } = useMoneyDisplay();
   const queryClient = useQueryClient()
   const profile = useAppStore(state => state.profile)
   const user = useAppStore(state => state.user)
   const isAdmin = profile?.role === 'Admin'
 
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterStatus, setFilterStatus] = useState<string>('ALL')
+  const [filterStatus, setFilterStatus] = useFilter("loans")
   const [editingLoan, setEditingLoan] = useState<any>(null)
   const [cancelModalLoan, setCancelModalLoan] = useState<any | null>(null)
   const [cancelReason, setCancelReason] = useState('')
@@ -69,7 +73,7 @@ export default function Loans() {
   })
 
   // Update Loan Mutation
-  const updateLoanMutation = useMutation({
+  const updateLoanMutation = useWrite({
     mutationFn: async (updated: any) => {
       const { error } = await supabase
         .from('loans')
@@ -83,14 +87,15 @@ export default function Loans() {
       if (error) throw error
     },
     onSuccess: () => {
+      clearChanges();notify("Loan updated",false);
       queryClient.invalidateQueries({ queryKey: ['loans'] })
       setEditingLoan(null)
     },
-    onError: (err: any) => alert(`Failed to update loan: ${err.message}`)
+    onError: (err: any) => notify(`Failed to update loan: ${err.message}`)
   })
 
   // Controlled Cancellation Workflow Mutation (Replaces silent deletion for audit compliance)
-  const cancelLoanMutation = useMutation({
+  const cancelLoanMutation = useWrite({
     mutationFn: async ({ loanId, reason }: { loanId: string; reason: string }) => {
       const { error } = await supabase
         .from('loans')
@@ -112,16 +117,17 @@ export default function Loans() {
       })
     },
     onSuccess: () => {
+      clearChanges();
       queryClient.invalidateQueries({ queryKey: ['loans'] })
       setCancelModalLoan(null)
       setCancelReason('')
-      alert('Loan account successfully cancelled and logged to audit trail.')
+      notify('Loan account successfully cancelled and logged to audit trail.')
     },
-    onError: (err: any) => alert(`Failed to cancel loan: ${err.message}`)
+    onError: (err: any) => notify(`Failed to cancel loan: ${err.message}`)
   })
 
   // Delete Loan Mutation (Restricted to Admin Only)
-  const deleteLoanMutation = useMutation({
+  const deleteLoanMutation = useWrite({
     mutationFn: async (loanId: string) => {
       const { error } = await supabase
         .from('loans')
@@ -130,23 +136,24 @@ export default function Loans() {
       if (error) throw error
     },
     onSuccess: () => {
+      clearChanges();notify("Draft loan deleted",false);
       queryClient.invalidateQueries({ queryKey: ['loans'] })
     },
     onError: (err: any) => {
-      alert(`Cannot delete loan: ${err.message || 'This loan might have associated repayment collections.'}`)
+      notify(`Cannot delete loan: ${err.message || 'This loan might have associated repayment collections.'}`)
     }
   })
 
-  const handleDeleteLoan = (loan: any) => {
+  const handleDeleteLoan = async (loan: any) => {
     if (!isAdmin) {
-      alert('Permission Denied: Managers cannot delete loans. As per compliance controls, loan deletion is restricted to authorized System Admin only. Please use the Cancel/Void workflow.')
+      notify('Permission Denied: Managers cannot delete loans. As per compliance controls, loan deletion is restricted to authorized System Admin only. Please use the Cancel/Void workflow.')
       return
     }
     if (loan.status === 'Active') {
-      alert('Active loans cannot be deleted directly. Please use the controlled cancellation workflow instead.')
+      notify('Active loans cannot be deleted directly. Please use the controlled cancellation workflow instead.')
       return
     }
-    if (confirm(`Are you sure you want to permanently delete draft loan ${loan.loan_id} (₹${loan.principal_amount})?`)) {
+    if (await confirmAction(`Are you sure you want to permanently delete draft loan ${loan.loan_id} (${displayMoney(loan.principal_amount)})?`)) {
       deleteLoanMutation.mutate(loan.id)
     }
   }
@@ -230,7 +237,7 @@ export default function Loans() {
 
                     <div className="text-right shrink-0">
                       <div className="text-lg font-black text-slate-900 tracking-tight">
-                        ₹{loan.principal_amount?.toLocaleString()}
+                        {displayMoney(loan.principal_amount?.toLocaleString())}
                       </div>
                       <div className="text-[10px] font-bold text-slate-700 uppercase tracking-wider mt-0.5">
                         {loan.status === 'Active' ? 'ACTIVE' : 'PENDING'}
@@ -303,7 +310,7 @@ export default function Loans() {
                         <p className="font-medium text-slate-800"><PersonName person={loan.customers} /></p>
                         <p className="text-xs text-slate-500 font-mono">{loan.customers?.client_id}</p>
                       </td>
-                      <td className="px-6 py-4 font-semibold text-slate-800">₹{loan.principal_amount?.toLocaleString()}</td>
+                      <td className="px-6 py-4 font-semibold text-slate-800">{displayMoney(loan.principal_amount?.toLocaleString())}</td>
                       <td className="px-6 py-4">
                         <span className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
                           loan.status === 'Active' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' :
@@ -392,7 +399,7 @@ export default function Loans() {
                 <input
                   type="number"
                   required
-                  value={editFormData.principal_amount}
+                  data-money="" value={editFormData.principal_amount}
                   onChange={e => setEditFormData({ ...editFormData, principal_amount: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100"
                 />
@@ -412,7 +419,7 @@ export default function Loans() {
                   <label className="block text-xs font-semibold text-slate-600 mb-1">EMI Amount (₹)</label>
                   <input
                     type="number"
-                    value={editFormData.emi_amount}
+                    data-money="" value={editFormData.emi_amount}
                     onChange={e => setEditFormData({ ...editFormData, emi_amount: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100"
                   />

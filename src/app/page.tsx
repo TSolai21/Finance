@@ -1,5 +1,7 @@
 "use client";
-import { ContentLoader } from '@/components/ui/ContentLoader'
+import { Empty } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
+import { ContentLoader } from "@/components/ui/ContentLoader";
 import { FocusCard } from "@/components/ui/FocusCard";
 import { Portrait } from "@/components/ui/Portrait";
 import { useWorkspace } from "@/store/workspace";
@@ -23,10 +25,10 @@ import {
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/appStore";
 import "./overview.css";
+import { Target,useFilter } from "@/components/ui/Experience";
 import { Amount } from "@/components/ui/Amount";
 
-const money = (v: number) =>
-  "₹" + v.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
 const indiaDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata",
   year: "numeric",
@@ -51,7 +53,11 @@ type Loan = {
   principal_amount: number;
   status: string;
   center_id: string | null;
-  customers: { photo_url?: string | null; full_name: string; center_id: string | null } | null;
+  customers: {
+    photo_url?: string | null;
+    full_name: string;
+    center_id: string | null;
+  } | null;
 };
 type Voucher = {
   id: string;
@@ -93,6 +99,8 @@ async function readRows<T>(
   }
 }
 export default function Dashboard() {
+  const { displayMoney, hidden } = useMoneyDisplay();
+  const money = (v:number) => displayMoney(v.toLocaleString("en-IN",{maximumFractionDigits:2}));
   const profile = useAppStore((s) => s.profile);
   const detail = useRef<HTMLDialogElement>(null);
   const [metric, setMetric] = useState<"Cash" | "Digital">("Cash");
@@ -101,12 +109,23 @@ export default function Dashboard() {
   const role = useAppStore((s) => s.profile?.role);
   const manager = role === "Admin" || role === "Manager";
   const [term, setTerm] = useState("");
-  const [mode, setMode] = useState("All");
+  const [mode, setMode] = useFilter("dashboard-mode","All");
   const [limit, setLimit] = useState(8);
   const today = dateKey(new Date());
   const [date, setDate] = useState("");
   const end = date || today;
-  const [period, setDays] = useState(0);
+  const daily = useQuery({
+    queryKey: ["overview", "today", user?.id, today],
+    enabled: !!date && date !== today,
+    queryFn: () =>
+      readRows<Voucher>(
+        "collections",
+        "id,amount,loan_id,status",
+        today,
+        dayBefore(today, -1),
+      ),
+  });
+  const [savedPeriod,savePeriod] = useFilter("dashboard-period","0");const period=Number(savedPeriod);const setDays=(n:number)=>savePeriod(String(n));
   const days = period || (role === "Staff" ? 1 : 7);
   const { center: scope, select } = useWorkspace();
   const center = scope.id;
@@ -143,19 +162,20 @@ export default function Dashboard() {
       return { loans, entries, centers, waiting };
     },
   });
-  if (query.isError)
+  if (query.isError&&!query.data)
     return (
       <div role="alert">
         Couldn’t load the portfolio.{" "}
         <button
           className="text-indigo-700 underline"
-          onClick={() => query.refetch()}
+          onClick={() => {void query.refetch();if(end!==today)void daily.refetch()}}
         >
           Try again
         </button>
       </div>
     );
-  if (!query.data) return <ContentLoader view="dashboard" label="Loading portfolio" />
+  if (!query.data)
+    return <ContentLoader view="dashboard" label="Loading portfolio" />;
   const { loans, entries, centers, waiting } = query.data;
   const scoped = loans.filter(
     (l) => !center || (l.center_id || l.customers?.center_id) === center,
@@ -209,6 +229,23 @@ export default function Dashboard() {
     digitalMap.set(d, (digitalMap.get(d) || 0) + digital - beforeDigital);
   }
   const total = sum(approved);
+  const todaySum =
+    end === today
+      ? daysMap.get(today) || 0
+      : daily.data
+        ? sum(
+            daily.data.filter(
+              (v) => v.status === "Approved" && (!center || ids.has(v.loan_id)),
+            ),
+          )
+        : null;
+  const hour = Number(
+    new Date().toLocaleString("en-GB", {
+      hour: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Asia/Kolkata",
+    }),
+  );
   const series = Array.from({ length: days }, (_, i) => {
     const key = dayBefore(end, days - 1 - i);
     return { key, n: daysMap.get(key) || 0 };
@@ -230,11 +267,20 @@ export default function Dashboard() {
   const principal = active.reduce((a, l) => a + Number(l.principal_amount), 0);
   const shortName = profile?.full_name?.trim().split(/\s+/)[0];
   function jumpToRegister(state: string, key = "") {
-    document.querySelector<HTMLDialogElement>("dialog.focus-view[open]")?.close();
+    document
+      .querySelector<HTMLDialogElement>("dialog.focus-view[open]")
+      ?.close();
     status(state);
     setDay(key);
     requestAnimationFrame(() =>
-      document.getElementById("payments")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }),
+      document
+        .getElementById("payments")
+        ?.scrollIntoView({
+          block: "start",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        }),
     );
   }
   const curve = points
@@ -296,14 +342,28 @@ export default function Dashboard() {
       .includes(find.toLowerCase()),
   );
   function rows(items: Voucher[]) {
-    return <div className="focus-lines">
-      {items.length === 0 && <p>No payments in this view.</p>}
-      {items.slice(0, 12).map(v => <Link key={v.id} href={"/collections/"+v.id}>
-        <Portrait person={v.customers}/><span>{v.customers?.full_name || "Payment"}
-          <small>{v.voucher_number} · {v.payment_mode}</small></span>
-        <strong>{money(Number(v.amount))}</strong></Link>)}
-      {items.length>12 && <Link href="/collections">View all collections <ArrowRight size={15}/></Link>}
-    </div>;
+    return (
+      <div className="focus-lines">
+        {items.length === 0 && <p>No payments in this view.</p>}
+        {items.slice(0, 12).map((v) => (
+          <Link key={v.id} href={"/collections/" + v.id}>
+            <Portrait person={v.customers} />
+            <span>
+              {v.customers?.full_name || "Payment"}
+              <small>
+                {v.voucher_number} · {v.payment_mode}
+              </small>
+            </span>
+            <strong>{money(Number(v.amount))}</strong>
+          </Link>
+        ))}
+        {items.length > 12 && (
+          <Link href="/collections">
+            View all collections <ArrowRight size={15} />
+          </Link>
+        )}
+      </div>
+    );
   }
   const field = (
     <FocusCard title="Borrower search" className="borrowers">
@@ -326,8 +386,10 @@ export default function Dashboard() {
         >
           <span className="ram-name">
             <Portrait person={l.customers} />
-            <span><b>{l.customers?.full_name || l.loan_id}</b>
-            <small>{l.loan_id}</small></span>
+            <span>
+              <b>{l.customers?.full_name || l.loan_id}</b>
+              <small>{l.loan_id}</small>
+            </span>
           </span>
           <span>
             {l.emi_amount
@@ -337,7 +399,7 @@ export default function Dashboard() {
           </span>
         </Link>
       ))}
-      {!borrowers.length && <p>No matching active loans.</p>}
+      {!borrowers.length && <Empty title="No matching active loans" detail="Try another name or loan ID."/>}
       {borrowers.length > 4 && (
         <button className="more" onClick={() => setExpanded(!expanded)}>
           {expanded ? "Show fewer" : "All " + borrowers.length + " loans"}
@@ -349,11 +411,11 @@ export default function Dashboard() {
     <div className="ram" data-role={role}>
       <div className="between heading">
         <h1>
-          {role === "Admin"
-            ? "Welcome back"
-            : role === "Manager"
-              ? "Payment review"
-              : "Field collections"}
+          {hour < 12
+            ? "Good morning"
+            : hour < 17
+              ? "Good afternoon"
+              : "Good evening"}
           {shortName && (
             <>
               , <span>{shortName}</span>
@@ -414,6 +476,7 @@ export default function Dashboard() {
                   }}
                 />
               </label>
+              <div className="dates22">{[0,1].map(n=><button key={n} type="button" aria-pressed={end===dayBefore(today,n)} onClick={()=>{setDate(n?dayBefore(today,1):"");setDay("")}}>{n?"Yesterday":"Today"}</button>)}</div>
               <button
                 onClick={(e) =>
                   e.currentTarget.closest("details")?.removeAttribute("open")
@@ -432,17 +495,43 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
+      {todaySum !== null && (
+        <Target
+          key={center + user?.id}
+          total={todaySum}
+          updated={end === today ? query.dataUpdatedAt : daily.dataUpdatedAt}
+        />
+      )}
       <div className="board">
         <div className="portfolio">
-          <FocusCard className="surface portfolioBox" title={manager ? "Active loans" : "Approved payments"}
-            extra={manager ? <div className="focus-lines">
-              {!active.length && <p>No active loans in this view.</p>}
-              {active.slice(0,12).map(l=><Link key={l.id} href={"/loans/"+l.id}>
-                <Portrait person={l.customers}/><span>{l.customers?.full_name || "Borrower"}<small>{l.loan_id}</small></span>
-                <strong>{money(Number(l.principal_amount))}</strong>
-              </Link>)}
-              {active.length>12 && <Link href="/loans">View all loans <ArrowRight size={15}/></Link>}
-            </div> : rows(approved)}>
+          <FocusCard
+            className="surface portfolioBox"
+            title={manager ? "Active loans" : "Approved payments"}
+            extra={
+              manager ? (
+                <div className="focus-lines">
+                  {!active.length && <p>No active loans in this view.</p>}
+                  {active.slice(0, 12).map((l) => (
+                    <Link key={l.id} href={"/loans/" + l.id}>
+                      <Portrait person={l.customers} />
+                      <span>
+                        {l.customers?.full_name || "Borrower"}
+                        <small>{l.loan_id}</small>
+                      </span>
+                      <strong>{money(Number(l.principal_amount))}</strong>
+                    </Link>
+                  ))}
+                  {active.length > 12 && (
+                    <Link href="/loans">
+                      View all loans <ArrowRight size={15} />
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                rows(approved)
+              )
+            }
+          >
             <div className="between">
               <div>
                 <h2>{manager ? "Loan portfolio" : "Approved collections"}</h2>
@@ -467,7 +556,9 @@ export default function Dashboard() {
                 </b>
                 <Layers size={21} />
               </div>
-              <div className="major"><Amount value={manager ? principal : total} /></div>
+              <div className="major">
+                <Amount value={manager ? principal : total} />
+              </div>
               <div className="between">
                 <span>
                   {manager
@@ -478,8 +569,13 @@ export default function Dashboard() {
               </div>
             </div>
           </FocusCard>
-          <FocusCard className="surface quick between" title={manager ? "Approved payments" : "Draft payments"}
-            extra={rows(manager ? approved : pending.filter(v=>v.status==="Draft"))}>
+          <FocusCard
+            className="surface quick between"
+            title={manager ? "Approved payments" : "Draft payments"}
+            extra={rows(
+              manager ? approved : pending.filter((v) => v.status === "Draft"),
+            )}
+          >
             <div>
               <small>{manager ? "Approved payments" : "Draft payments"}</small>
               <strong>{manager ? <Amount value={total} /> : drafts}</strong>
@@ -493,8 +589,16 @@ export default function Dashboard() {
             </button>
           </FocusCard>
         </div>
-        <FocusCard title="Daily collections" className="surface activity"
-          extra={<div className="focus-totals"><span>{approved.length} approved payments</span><strong>{money(total)}</strong></div>}>
+        <FocusCard
+          title="Daily collections"
+          className="surface activity"
+          extra={
+            <div className="focus-totals">
+              <span>{approved.length} approved payments</span>
+              <strong>{money(total)}</strong>
+            </div>
+          }
+        >
           <div className="between">
             <h2>
               <ChartColumn size={18} />
@@ -516,8 +620,8 @@ export default function Dashboard() {
             </div>
             <button
               className="corner"
-              aria-label="Refresh overview"
-              onClick={() => query.refetch()}
+              aria-label="Refresh overview" aria-busy={query.isFetching} disabled={query.isFetching}
+              onClick={() => {void query.refetch();if(end!==today)void daily.refetch()}}
             >
               <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
             </button>
@@ -526,7 +630,7 @@ export default function Dashboard() {
             <div className="scale">
               {[4, 3, 2, 1, 0].map((n) => (
                 <span key={n}>
-                  {n === 0
+                  {hidden ? "••" : n === 0
                     ? "0"
                     : Intl.NumberFormat("en-IN", {
                         notation: "compact",
@@ -574,8 +678,20 @@ export default function Dashboard() {
             </div>
           </div>
         </FocusCard>
-        <FocusCard title="Payment breakdown" className="surface splitPanel"
-          extra={<div className="focus-totals"><span>Cash <strong>{money(cash)}</strong></span><span>Digital <strong>{money(digital)}</strong></span></div>}>
+        <FocusCard
+          title="Payment breakdown"
+          className="surface splitPanel"
+          extra={
+            <div className="focus-totals">
+              <span>
+                Cash <strong>{money(cash)}</strong>
+              </span>
+              <span>
+                Digital <strong>{money(digital)}</strong>
+              </span>
+            </div>
+          }
+        >
           <div className="between">
             <div>
               <h2>Payment mix</h2>
@@ -593,11 +709,14 @@ export default function Dashboard() {
           </div>
           <div className="mixAmount">
             <small>{metric} received</small>
-            <strong><Amount value={metric === "Cash" ? cash : digital} /></strong>
+            <strong>
+              <Amount value={metric === "Cash" ? cash : digital} />
+            </strong>
           </div>
           {days > 1 ? (
             <svg
               className="wave"
+              key={metric + days}
               viewBox="0 0 700 165"
               preserveAspectRatio="none"
               role="img"
@@ -611,8 +730,12 @@ export default function Dashboard() {
             >
               <defs>
                 <linearGradient id="mint" x1="0" x2="0" y1="0" y2="1">
-                  <stop stopColor="#0d9563" stopOpacity=".29" />
-                  <stop offset="1" stopColor="#0d9563" stopOpacity=".025" />
+                  <stop stopColor="var(--brand21)" stopOpacity=".29" />
+                  <stop
+                    offset="1"
+                    stopColor="var(--brand21)"
+                    stopOpacity=".025"
+                  />
                 </linearGradient>
               </defs>
               {[40, 95, 150].map((y) => (
@@ -628,7 +751,7 @@ export default function Dashboard() {
               <path
                 d={curve}
                 fill="none"
-                stroke="#087e55"
+                stroke="var(--brand21)"
                 strokeWidth="1.65"
                 vectorEffect="non-scaling-stroke"
               />
@@ -652,8 +775,11 @@ export default function Dashboard() {
           )}
         </FocusCard>
         {!manager && field}
-        <FocusCard title="Review queue" className="surface queue"
-          extra={rows(pending.filter(v=>v.status==="Pending Approval"))}>
+        <FocusCard
+          title="Review queue"
+          className="surface queue"
+          extra={rows(pending.filter((v) => v.status === "Pending Approval"))}
+        >
           <div className="between">
             <h2>
               <ListChecks size={18} />
@@ -669,7 +795,11 @@ export default function Dashboard() {
           </div>
           <small>All dates · {scope.name}</small>
           <div className="queueAmount">
-            <Amount value={sum(pending.filter((v) => v.status === "Pending Approval"))} />
+            <Amount
+              value={sum(
+                pending.filter((v) => v.status === "Pending Approval"),
+              )}
+            />
           </div>
           <small>Payments awaiting approval</small>
           <div className="tasks">
@@ -715,7 +845,11 @@ export default function Dashboard() {
             </Link>
           )}
         </FocusCard>
-        <FocusCard title="Payment history" className="register surface" id="payments">
+        <FocusCard
+          title="Payment history"
+          className="register surface"
+          id="payments"
+        >
           <div className="between">
             <div>
               <h2>Payment history</h2>
@@ -818,7 +952,7 @@ export default function Dashboard() {
                 </button>
               ))}
               {!shown.length && (
-                <p className="nochart">No payments match these filters.</p>
+                <Empty title="No matching payments" detail="Try a different payment method or date range."/>
               )}
               {shown.length > limit && (
                 <button className="more" onClick={() => setLimit(limit + 12)}>
@@ -844,7 +978,10 @@ export default function Dashboard() {
                   {current.voucher_number} ·{" "}
                   {short(dateKey(new Date(current.created_at)))}
                 </small>
-                <h2><Portrait person={current.customers} size={42} />{current.customers?.full_name}</h2>
+                <h2>
+                  <Portrait person={current.customers} size={42} />
+                  {current.customers?.full_name}
+                </h2>
                 <small>
                   {byId.get(current.loan_id)?.loan_id} · {tab}
                 </small>
@@ -886,7 +1023,6 @@ export default function Dashboard() {
           {money(active.reduce((a, l) => a + Number(l.principal_amount), 0))}{" "}
           original principal
         </span>
-
       </div>
     </div>
   );

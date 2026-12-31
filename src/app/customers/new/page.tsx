@@ -1,11 +1,12 @@
 "use client";
 
+import { clearChanges, useWrite } from "@/components/ui/Feedback";
 import { Portrait } from "@/components/ui/Portrait";
 import { useState, useEffect } from 'react'
 import { Steps } from '@/components/ui/Steps'
 import Link from 'next/link'
 import { Check, MapPin } from 'lucide-react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 
 import { supabase } from '@/lib/supabase'
 import { generateNextClientId } from '@/lib/idGenerator'
@@ -106,7 +107,7 @@ export default function CustomerForm() {
   }
 
   // Mutation to insert customer
-  const createCustomer = useMutation({
+  const createCustomer = useWrite({
     mutationFn: async (data: typeof formData) => {
       setFormError(null)
 
@@ -251,6 +252,7 @@ export default function CustomerForm() {
       return result
     },
     onSuccess: () => {
+      clearChanges();
       queryClient.invalidateQueries({ queryKey: ['customers'] })
 
     },

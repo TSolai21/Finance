@@ -1,10 +1,13 @@
 "use client";
 
+import { confirmAction, requestReason, notify, clearChanges, useWrite } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Register } from "@/components/ui/Register";
 import { PersonName } from "@/components/ui/Portrait";
 import { Scope } from "@/components/ui/Scope";
 import { useWorkspace } from "@/store/workspace";
+import {useFilter} from "@/components/ui/Experience"
 import { useState, useMemo } from "react";
 import {
   CreditCard,
@@ -20,7 +23,7 @@ import {
   Send,
 } from "lucide-react";
 import Link from "next/link";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Select from "react-select";
 import { customSelectStyles } from "@/components/ui/SelectStyles";
 
@@ -60,10 +63,11 @@ function formatCardDate(dateStr: string) {
 }
 
 export default function Collections() {
+  const { displayMoney } = useMoneyDisplay();
   const center = useWorkspace((s) => s.center.id);
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterMode, setFilterMode] = useState<string>("ALL");
+  const [filterMode, setFilterMode] = useFilter("collections");
   const [editingCollection, setEditingCollection] = useState<any>(null);
   const [editFormData, setEditFormData] = useState({
     amount: "",
@@ -100,13 +104,13 @@ export default function Collections() {
   );
 
   // Delete or Reverse Voucher Mutation
-  const deleteOrReverseMutation = useMutation({
+  const deleteOrReverseMutation = useWrite({
     mutationFn: async (col: any) => {
       if (col.status === "Approved") {
-        const reason = prompt(
-          `Enter reason for reversing approved voucher of ₹${col.amount}:`,
+        const reason = await requestReason(
+          `Enter reason for reversing approved voucher of ${displayMoney(col.amount)}:`,
         );
-        if (!reason || !reason.trim()) return;
+        if (!reason || !reason.trim()) return false;
         const { error } = await supabase
           .from("collections")
           .update({
@@ -116,26 +120,29 @@ export default function Collections() {
           .eq("id", col.id);
         if (error) throw error;
       } else {
-        const confirmed = confirm(
-          `Are you sure you want to remove this pending voucher of ₹${col.amount}?`,
+        const confirmed = await confirmAction(
+          `Are you sure you want to remove this pending voucher of ${displayMoney(col.amount)}?`,
         );
-        if (!confirmed) return;
+        if (!confirmed) return false;
         const { error } = await supabase
           .from("collections")
           .delete()
           .eq("id", col.id);
         if (error) throw error;
       }
+      return true;
     },
-    onSuccess: () => {
+    onSuccess: (changed) => {
+      if(!changed)return;notify("Collection updated",false);
+      clearChanges();
       queryClient.invalidateQueries({ queryKey: ["collections"] });
       queryClient.invalidateQueries({ queryKey: ["pending-collections"] });
     },
-    onError: (err: any) => alert(err.message || "Action failed"),
+    onError: (err: any) => notify(err.message || "Action failed"),
   });
 
   // Update Collection Mutation
-  const updateCollectionMutation = useMutation({
+  const updateCollectionMutation = useWrite({
     mutationFn: async (updated: any) => {
       const { error } = await supabase
         .from("collections")
@@ -148,15 +155,16 @@ export default function Collections() {
       if (error) throw error;
     },
     onSuccess: () => {
+      clearChanges();notify("Payment updated",false);
       queryClient.invalidateQueries({ queryKey: ["collections"] });
       queryClient.invalidateQueries({ queryKey: ["pending-collections"] });
       setEditingCollection(null);
     },
-    onError: (err: any) => alert(`Failed to update collection: ${err.message}`),
+    onError: (err: any) => notify(`Failed to update collection: ${err.message}`),
   });
 
   // Move Draft Collection(s) to Manager (Pending Approval)
-  const moveToManagerMutation = useMutation({
+  const moveToManagerMutation = useWrite({
     mutationFn: async (ids: string[]) => {
       if (!ids || ids.length === 0) return;
       const { error } = await supabase
@@ -169,11 +177,11 @@ export default function Collections() {
     onSuccess: (count) => {
       queryClient.invalidateQueries({ queryKey: ["collections"] });
       queryClient.invalidateQueries({ queryKey: ["pending-collections"] });
-      alert(
+      notify(
         `Moved ${count} collection${count === 1 ? "" : "s"} to Manager for approval!`,
       );
     },
-    onError: (err: any) => alert(`Failed to move to Manager: ${err.message}`),
+    onError: (err: any) => notify(`Failed to move to Manager: ${err.message}`),
   });
 
   const draftCollections = useMemo(
@@ -269,9 +277,9 @@ export default function Collections() {
             </p>
           </div>
           <button
-            onClick={() => {
+            onClick={async () => {
               if (
-                confirm(
+                await confirmAction(
                   `Move all ${draftCollections.length} draft collection(s) to Manager for approval?`,
                 )
               ) {
@@ -280,7 +288,7 @@ export default function Collections() {
                 );
               }
             }}
-            disabled={moveToManagerMutation.isPending}
+            aria-busy={moveToManagerMutation.isPending} disabled={moveToManagerMutation.isPending}
             className="inline-flex items-center justify-center bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all shrink-0 disabled:opacity-50"
           >
             <Send size={14} className="mr-1.5" />
@@ -319,11 +327,11 @@ export default function Collections() {
 
                     <div className="text-right shrink-0">
                       <div className="text-lg font-black text-slate-900 tracking-tight">
-                        ₹{col.amount?.toLocaleString()}
+                        {displayMoney(col.amount?.toLocaleString())}
                       </div>
                       <div className="text-[10px] font-bold text-slate-700 uppercase tracking-wider mt-0.5">
                         {col.payment_mode === "Split"
-                          ? `SPLIT (₹${col.cash_amount || 0} Cash + ₹${col.upi_amount || 0} UPI)`
+                          ? `SPLIT (${displayMoney(col.cash_amount || 0)} Cash + ${displayMoney(col.upi_amount || 0)} UPI)`
                           : col.payment_mode === "Cash"
                             ? "CASH"
                             : col.payment_mode}
@@ -344,7 +352,7 @@ export default function Collections() {
                       {col.status === "Draft" && (
                         <button
                           onClick={() => moveToManagerMutation.mutate([col.id])}
-                          disabled={moveToManagerMutation.isPending}
+                          aria-busy={moveToManagerMutation.isPending} disabled={moveToManagerMutation.isPending}
                           className="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[10px] font-bold hover:bg-sky-700 transition-colors inline-flex items-center"
                           title="Send for approval"
                         >
@@ -362,7 +370,7 @@ export default function Collections() {
 
                       {/* Red Trash Icon */}
                       <button
-                        onClick={() => deleteOrReverseMutation.mutate(col)}
+                        disabled={deleteOrReverseMutation.isPending} onClick={() => deleteOrReverseMutation.mutate(col)}
                         className="text-rose-400 hover:text-rose-600 active:scale-90 transition-transform p-1"
                         title="Delete / Reverse"
                       >
@@ -448,14 +456,13 @@ export default function Collections() {
                         <PersonName person={col.customers} />
                       </td>
                       <td className="px-6 py-4 font-bold text-slate-800">
-                        ₹{col.amount?.toLocaleString()}
+                        {displayMoney(col.amount?.toLocaleString())}
                       </td>
                       <td className="px-6 py-4 text-slate-600 font-semibold">
                         <span>{col.payment_mode}</span>
                         {col.payment_mode === "Split" && (
                           <span className="block text-[10px] font-mono text-emerald-800">
-                            Cash: ₹{col.cash_amount || 0} + UPI: ₹
-                            {col.upi_amount || 0}
+                            Cash: {displayMoney(col.cash_amount || 0)} + UPI: {displayMoney(col.upi_amount || 0)}
                           </span>
                         )}
                       </td>
@@ -480,7 +487,7 @@ export default function Collections() {
                             onClick={() =>
                               moveToManagerMutation.mutate([col.id])
                             }
-                            disabled={moveToManagerMutation.isPending}
+                            aria-busy={moveToManagerMutation.isPending} disabled={moveToManagerMutation.isPending}
                             className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors inline-flex items-center mr-1"
                             title="Send for approval"
                           >
@@ -503,7 +510,7 @@ export default function Collections() {
                           <Edit2 size={16} />
                         </button>
                         <button
-                          onClick={() => deleteOrReverseMutation.mutate(col)}
+                          disabled={deleteOrReverseMutation.isPending} onClick={() => deleteOrReverseMutation.mutate(col)}
                           className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors inline-flex items-center justify-center"
                           title="Reverse / Cancel"
                         >
@@ -567,7 +574,7 @@ export default function Collections() {
                 </label>
                 <input
                   type="number"
-                  value={editFormData.amount}
+                  data-money="" value={editFormData.amount}
                   onChange={(e) =>
                     setEditFormData({ ...editFormData, amount: e.target.value })
                   }

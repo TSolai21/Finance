@@ -1,5 +1,7 @@
 "use client";
 
+import { useMoneyDisplay } from "@/store/amountPrivacy";
+import {CopyValue} from "@/components/ui/Experience"
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { FocusCard } from "@/components/ui/FocusCard";
 import { PersonName } from "@/components/ui/Portrait";
@@ -27,6 +29,7 @@ import { formatPreDemandMessage, getWhatsAppClickToChatUrl } from '@/lib/whatsap
 import { recalculateMonthlyInterest, calculateMonthlyLoanClosureAmount, calculateLAPDelayCharge, generateDiminishingSchedule } from '@/lib/products'
 
 export default function LoanDetails() {
+  const { displayMoney } = useMoneyDisplay();
   const { id } = useParams()
   const router = useRouter()
   const [printPassbookMode, setPrintPassbookMode] = useState(false)
@@ -128,9 +131,9 @@ export default function LoanDetails() {
   const balanceDetails = (<div className="focus-lines">
               <div>Loan <strong>{loan.loan_id}</strong></div>
               <div>Borrower <strong>{loan.customers?.full_name}</strong></div>
-              <div>Original principal <strong>₹{Number(loan.principal_amount).toLocaleString("en-IN")}</strong></div>
-              <div>Approved collections <strong>₹{totalCollected.toLocaleString("en-IN")}</strong></div>
-              <div>Current arrears <strong>₹{(demand?.arrears || 0).toLocaleString("en-IN")}</strong></div>
+              <div>Original principal <strong>{displayMoney(Number(loan.principal_amount).toLocaleString("en-IN"))}</strong></div>
+              <div>Approved collections <strong>{displayMoney(totalCollected.toLocaleString("en-IN"))}</strong></div>
+              <div>Current arrears <strong>{displayMoney((demand?.arrears || 0).toLocaleString("en-IN"))}</strong></div>
             </div>);
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
@@ -144,7 +147,7 @@ export default function LoanDetails() {
             ]}
           />
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Loan Account {loan.loan_id}</h1>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">Loan Account {loan.loan_id}<CopyValue value={loan.loan_id}/></h1>
             <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
               loan.status === 'Active' ? 'bg-emerald-100 text-emerald-800' :
               loan.status === 'Pending Approval' ? 'bg-amber-100 text-amber-800' :
@@ -234,7 +237,7 @@ export default function LoanDetails() {
                 {loan.tenure_weeks} {isLapLoan || isMonthlyLoan ? 'Months' : 'Weeks'} ({schedule.length} EMIs)
               </span>
               <span className="text-slate-500 block text-[11px] mt-0.5">
-                {loan.emi_amount ? `₹${loan.emi_amount.toLocaleString()} / ${isLapLoan || isMonthlyLoan ? 'mo' : 'wk'}` : 'Bullet Repayment'}
+                {loan.emi_amount ? `${displayMoney(loan.emi_amount.toLocaleString())} / ${isLapLoan || isMonthlyLoan ? 'mo' : 'wk'}` : 'Bullet Repayment'}
               </span>
             </div>
           </div>
@@ -244,25 +247,25 @@ export default function LoanDetails() {
         <div className="loan-balances grid grid-cols-2 sm:grid-cols-4 gap-4">
 <FocusCard title="Principal disbursed" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Principal Disbursed</span>
-            <span className="text-xl font-black text-slate-800 mt-1 block">₹{loan.principal_amount.toLocaleString()}</span>
+            <span className="text-xl font-black text-slate-800 mt-1 block">{displayMoney(loan.principal_amount.toLocaleString())}</span>
           </FocusCard>
 
 <FocusCard title="Total collected" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Total Collected</span>
-            <span className="text-xl font-black text-emerald-600 mt-1 block">₹{totalCollected.toLocaleString()}</span>
+            <span className="text-xl font-black text-emerald-600 mt-1 block">{displayMoney(totalCollected.toLocaleString())}</span>
           </FocusCard>
 
 <FocusCard title="Current arrears" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Current Arrears</span>
             <span className={`text-xl font-black mt-1 block ${demand?.arrears && demand.arrears > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
-              ₹{(demand?.arrears || 0).toLocaleString()}
+              {displayMoney((demand?.arrears || 0).toLocaleString())}
             </span>
           </FocusCard>
 
 <FocusCard title="Principal outstanding" extra={balanceDetails} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
             <span className="text-slate-500 text-xs font-semibold block uppercase">Principal Outstanding</span>
             <span className="text-xl font-black text-indigo-700 mt-1 block">
-              ₹{(demand?.outstandingBalance || Math.max(0, loan.principal_amount - totalCollected)).toLocaleString()}
+              {displayMoney((demand?.outstandingBalance || Math.max(0, loan.principal_amount - totalCollected)).toLocaleString())}
             </span>
           </FocusCard>
         </div>
@@ -279,18 +282,18 @@ export default function LoanDetails() {
               <div className="bg-white p-3 rounded-lg border border-purple-100">
                 <span className="text-slate-500 block text-[10px]">Current Monthly Interest</span>
                 <span className="font-bold text-slate-800 text-base">
-                  ₹{recalculateMonthlyInterest(Math.max(0, loan.principal_amount - totalCollected), loan.loan_products?.interest_rate || 2.5)} / mo
+                  {displayMoney(recalculateMonthlyInterest(Math.max(0, loan.principal_amount - totalCollected), loan.loan_products?.interest_rate || 2.5))} / mo
                 </span>
               </div>
 
               <div className="bg-white p-3 rounded-lg border border-purple-100">
                 <span className="text-slate-500 block text-[10px]">Full Closure Settlement Amount</span>
                 <span className="font-bold text-purple-700 text-base">
-                  ₹{calculateMonthlyLoanClosureAmount(
+                  {displayMoney(calculateMonthlyLoanClosureAmount(
                     Math.max(0, loan.principal_amount - totalCollected),
                     recalculateMonthlyInterest(Math.max(0, loan.principal_amount - totalCollected), loan.loan_products?.interest_rate || 2.5),
                     demand?.arrears || 0
-                  ).toLocaleString()}
+                  ).toLocaleString())}
                 </span>
               </div>
 
@@ -327,7 +330,7 @@ export default function LoanDetails() {
                       <span className="font-mono font-bold text-xs text-slate-700">#{inst.installmentNumber}</span>
                       <span className="text-xs text-slate-500 font-medium">{inst.dueDate}</span>
                     </div>
-                    <span className="text-sm font-black text-slate-900 mt-0.5 block font-mono">₹{inst.totalDue}</span>
+                    <span className="text-sm font-black text-slate-900 mt-0.5 block font-mono">{displayMoney(inst.totalDue)}</span>
                   </div>
                   <div>
                     {isPaid ? (
@@ -366,7 +369,7 @@ export default function LoanDetails() {
                     <tr key={inst.installmentNumber} className={isPaid ? 'bg-emerald-50/40' : ''}>
                       <td className="px-4 py-2 font-bold text-slate-700">#{inst.installmentNumber}</td>
                       <td className="px-4 py-2 text-slate-700">{inst.dueDate}</td>
-                      <td className="px-4 py-2 font-bold text-slate-900">₹{inst.totalDue}</td>
+                      <td className="px-4 py-2 font-bold text-slate-900">{displayMoney(inst.totalDue)}</td>
                       <td className="px-4 py-2 text-slate-600">{isPaid ? 'Paid' : '—'}</td>
                       <td className="px-4 py-2">
                         {isPaid ? (
@@ -406,7 +409,7 @@ export default function LoanDetails() {
               <div key={col.id} className="p-3.5 flex items-center justify-between bg-white hover:bg-slate-50 transition-colors">
                 <div>
                   <div className="flex items-center space-x-2">
-                    <span className="text-sm font-black text-slate-900">₹{col.amount.toLocaleString()}</span>
+                    <span className="text-sm font-black text-slate-900">{displayMoney(col.amount.toLocaleString())}</span>
                     <span className={`px-2 py-0.2 rounded text-[10px] font-bold ${
                       col.status === 'Approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                       col.status === 'Pending Approval' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
@@ -448,7 +451,7 @@ export default function LoanDetails() {
                 {collections?.map(col => (
                   <tr key={col.id} className="hover:bg-slate-50">
                     <td className="px-5 py-3 text-slate-700">{new Date(col.created_at).toLocaleDateString()}</td>
-                    <td className="px-5 py-3 font-bold text-slate-900">₹{col.amount.toLocaleString()}</td>
+                    <td className="px-5 py-3 font-bold text-slate-900">{displayMoney(col.amount.toLocaleString())}</td>
                     <td className="px-5 py-3 text-slate-600">{col.payment_mode}</td>
                     <td className="px-5 py-3">
                       <span className={`px-2 py-0.5 rounded text-xs font-semibold ${

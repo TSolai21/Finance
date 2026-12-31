@@ -1,5 +1,7 @@
 "use client";
 
+import { useMoneyDisplay } from "@/store/amountPrivacy";
+import {CopyValue} from "@/components/ui/Experience"
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Portrait } from "@/components/ui/Portrait";
 import { useRouter, useParams } from 'next/navigation'
@@ -10,6 +12,7 @@ import { User, Phone, MapPin, Calendar, FileText, Shield, PlusCircle, CreditCard
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs'
 
 export default function CustomerDetails() {
+  const { displayMoney } = useMoneyDisplay();
   const { id } = useParams()
   const router = useRouter()
 
@@ -111,7 +114,7 @@ export default function CustomerDetails() {
                 <Phone size={15} className="text-slate-400 mt-0.5 mr-2.5 shrink-0" />
                 <div>
                   <span className="text-slate-500 block text-[10px]">Mobile</span>
-                  <span className="text-slate-800 font-semibold font-mono">{customer.mobile_number}</span>
+                  <span className="text-slate-800 font-semibold font-mono">{customer.mobile_number}<CopyValue value={customer.mobile_number}/></span>
                 </div>
               </div>
 
@@ -245,7 +248,7 @@ export default function CustomerDetails() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 text-xs">
                       <div>
                         <span className="text-slate-400 text-[10px] block">Principal</span>
-                        <span className="font-bold text-slate-800">₹{loan.principal_amount?.toLocaleString()}</span>
+                        <span className="font-bold text-slate-800">{displayMoney(loan.principal_amount?.toLocaleString())}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 text-[10px] block">Tenure</span>
@@ -253,7 +256,7 @@ export default function CustomerDetails() {
                       </div>
                       <div>
                         <span className="text-slate-400 text-[10px] block">EMI / EWI</span>
-                        <span className="font-semibold text-slate-700">{loan.emi_amount ? `₹${loan.emi_amount}` : 'N/A'}</span>
+                        <span className="font-semibold text-slate-700">{loan.emi_amount ? `${displayMoney(loan.emi_amount)}` : 'N/A'}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 text-[10px] block">First EMI Date</span>

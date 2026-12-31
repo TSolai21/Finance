@@ -1,5 +1,6 @@
 "use client";
 
+import { clearChanges } from "@/components/ui/Feedback";
 import { useState } from 'react'
 import Link from 'next/link'
 import { Key, Shield, Smartphone, FileSpreadsheet } from 'lucide-react'
@@ -14,6 +15,7 @@ export default function SecuritySettings() {
 
   const handlePasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
+    if(loading)return
     if (password !== confirmPassword) {
       setMessage({ text: "Passwords don't match.", type: 'error' })
       return
@@ -27,7 +29,7 @@ export default function SecuritySettings() {
       setMessage({ text: error.message, type: 'error' })
     } else {
       setMessage({ text: 'Password successfully updated!', type: 'success' })
-      setPassword('')
+      clearChanges();setPassword('')
       setConfirmPassword('')
     }
   }

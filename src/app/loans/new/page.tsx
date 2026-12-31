@@ -1,12 +1,14 @@
 "use client";
 
+import { notify, clearChanges, useWrite } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
 import { ContentLoader, SkeletonText } from '@/components/ui/ContentLoader'
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Steps } from '@/components/ui/Steps'
 import Link from 'next/link'
 import { MapPin as MapPinIcon } from 'lucide-react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
 import { supabase } from '@/lib/supabase'
 import { customSelectStyles } from '@/components/ui/SelectStyles'
@@ -51,6 +53,7 @@ function calculateAge(dobStr: string): number {
 }
 
 export default function LoanForm() {
+  const { displayMoney } = useMoneyDisplay();
   const router = useRouter()
   const searchParams = useSearchParams()
   const initialCustomerId = searchParams.get('customerId') || ''
@@ -90,8 +93,8 @@ export default function LoanForm() {
   const { data: customers, isLoading: loadingCustomers } = useQuery({
     queryKey: ['customers'],
     queryFn: async () => {
-      const { data } = await supabase.from('customers').select('*').eq('status', 'Active')
-      return data || []
+      const { data,error } = await supabase.from('customers').select('*').eq('status', 'Active')
+      if(error)throw error;return data || []
     }
   })
 
@@ -99,8 +102,8 @@ export default function LoanForm() {
   const { data: dbProducts, isLoading: loadingDbProducts } = useQuery({
     queryKey: ['loan_products'],
     queryFn: async () => {
-      const { data } = await supabase.from('loan_products').select('*')
-      return data || []
+      const { data,error } = await supabase.from('loan_products').select('*')
+      if(error)throw error;return data || []
     }
   })
 
@@ -108,8 +111,8 @@ export default function LoanForm() {
   const { data: centers, isLoading: loadingCenters } = useQuery({
     queryKey: ['centers'],
     queryFn: async () => {
-      const { data } = await supabase.from('centers').select('*, branches(name)').order('name')
-      return data || []
+      const { data,error } = await supabase.from('centers').select('*, branches(name)').order('name')
+      if(error)throw error;return data || []
     }
   })
 
@@ -189,7 +192,7 @@ export default function LoanForm() {
   )
 
   // Submit Mutation
-  const createLoan = useMutation({
+  const createLoan = useWrite({
     mutationFn: async () => {
       setLoanFormError(null)
       if (!customerId) throw new Error('Please select a customer.')
@@ -309,6 +312,7 @@ export default function LoanForm() {
       return data
     },
     onSuccess: () => {
+      clearChanges();notify("Loan submitted",false);
       queryClient.invalidateQueries({ queryKey: ['loans'] })
       queryClient.invalidateQueries({ queryKey: ['pending-disbursements'] })
       queryClient.invalidateQueries({queryKey:['overview']})
@@ -325,7 +329,7 @@ export default function LoanForm() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-500">Disbursement Amount</span>
-              <p className="text-lg font-black text-slate-800">₹{principalAmount.toLocaleString()}</p>
+              <p className="text-lg font-black text-slate-800">{displayMoney(principalAmount.toLocaleString())}</p>
             </div>
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-500">Tenure</span>
@@ -336,13 +340,13 @@ export default function LoanForm() {
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-500">Installment ({productType === 'Micro Finance' ? 'EWI' : 'EMI'})</span>
               <p className="text-lg font-black text-indigo-700">
-                {productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet' ? '₹0 (Bullet Maturity)' : `₹${emiAmount.toLocaleString()}`}
+                {productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet' ? displayMoney(0)+' (Bullet Maturity)' : `${displayMoney(emiAmount.toLocaleString())}`}
               </p>
             </div>
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-500">Processing Fee</span>
               <p className="text-lg font-black text-slate-700">
-                {processingFee > 0 ? `₹${processingFee.toLocaleString()} (${productType === 'Micro Finance' ? (cycleInfo.cycleNumber > 1 ? '2.5% Subsequent' : '3% 1st Cycle') : '2.5%'})` : '₹0 (0% Excluded)'}
+                {processingFee > 0 ? `${displayMoney(processingFee.toLocaleString())} (${productType === 'Micro Finance' ? (cycleInfo.cycleNumber > 1 ? '2.5% Subsequent' : '3% 1st Cycle') : '2.5%'})` : displayMoney(0)+' (0% Excluded)'}
               </p>
             </div>
           </div>
@@ -392,10 +396,10 @@ export default function LoanForm() {
         <Link className="register-customer" href="/customers/new">+ Register new customer</Link>
         </section>)},
       {name:"Loan terms",validate:()=>principalAmount<=0?"Enter a valid principal amount.":productType==="Micro Finance"&&!mfCenterId?"Select a center for this loan.":undefined,
-       review:{Product:productType,Principal:"₹"+principalAmount.toLocaleString("en-IN"),
+       review:{Product:productType,Principal:displayMoney(principalAmount.toLocaleString("en-IN")),
         Tenure:tenureWeeks+(productType==="Micro Finance"?" weeks":" months"),
-        Instalment:bullet?"Bullet repayment":"₹"+emiAmount.toLocaleString("en-IN"),
-        "Processing fee":"₹"+processingFee.toLocaleString("en-IN"),
+        Instalment:bullet?"Bullet repayment":displayMoney(emiAmount.toLocaleString("en-IN")),
+        "Processing fee":displayMoney(processingFee.toLocaleString("en-IN")),
         "First due date":bullet?"Not applicable":firstDate,
         ...(productType==="Micro Finance"?{Center:centers?.find(c=>c.id===mfCenterId)?.name,"Collection day":collectionDay}:
         productType==="LAP"?{"Annual rate":lapAnnualInterest+"%","EMI date":lapEmiDate}:{"Monthly rate":customInterest+"%","Repayment":monthlyRepaymentMode})},
@@ -436,7 +440,7 @@ export default function LoanForm() {
                 <select value={STANDARD_MICRO_FINANCE_PRODUCTS.indexOf(mfSelection)}
                   onChange={e=>setMfSelection(STANDARD_MICRO_FINANCE_PRODUCTS[Number(e.target.value)])}>
                   {STANDARD_MICRO_FINANCE_PRODUCTS.map((opt,i)=><option key={i} value={i}>
-                    ₹{opt.amount.toLocaleString("en-IN")} · {opt.tenure} weeks · ₹{opt.ewi} per week
+                    {displayMoney(opt.amount.toLocaleString("en-IN"))} · {opt.tenure} weeks · {displayMoney(opt.ewi)} per week
                   </option>)}
                 </select>
               </label>
@@ -500,7 +504,7 @@ export default function LoanForm() {
                 <input
                   type="number"
                   required
-                  value={customAmount}
+                  data-money="" value={customAmount}
                   onChange={e => setCustomAmount(e.target.value)}
                   placeholder="e.g. 500000"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-600"
@@ -602,7 +606,7 @@ export default function LoanForm() {
                 <input
                   type="number"
                   required
-                  value={customAmount}
+                  data-money="" value={customAmount}
                   onChange={e => setCustomAmount(e.target.value)}
                   placeholder="e.g. 200000"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-600"

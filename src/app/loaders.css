@@ -31,8 +31,8 @@
 .sk-fields {grid-template-columns:1fr 1fr;gap:30px 20px}
 .sk-fields > div {gap:10px}
 .sk-input {height:46px;border-radius:14px}
-.load-progress {position:fixed;inset:0 0 auto;height:3px;z-index:9999;overflow:hidden;pointer-events:none;background:#11945330}
-.load-progress::after {background:linear-gradient(90deg,transparent,#27cc79,transparent);animation-duration:1.15s}
+.load-progress {position:fixed;inset:0 0 auto;height:3px;z-index:9999;overflow:hidden;pointer-events:none;background:color-mix(in srgb,var(--brand21) 18%,transparent)}
+.load-progress::after {background:linear-gradient(90deg,transparent,var(--brand21),transparent);animation-duration:1.15s}
 @keyframes sk-sweep {to {transform:translateX(100%)}}
 @media(max-width:700px) {
   .sk-summary,.sk-fields {grid-template-columns:1fr}
@@ -48,7 +48,7 @@
 button[aria-busy="true"] {position:relative;overflow:hidden}
 button[aria-busy="true"]::after {
   content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;
-  background:linear-gradient(90deg,transparent,#aaffc7,transparent);
+  background:linear-gradient(90deg,transparent,var(--soft21),transparent);
   animation:sk-sweep 1.15s ease-in-out infinite;
 }
 @media(prefers-reduced-motion:reduce) {

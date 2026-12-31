@@ -29,7 +29,7 @@ export function FocusCard({ title, children, className, id, extra }: CardProps) 
         opener.current?.focus({ preventScroll: true });
       }
     }
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !panel.animate) {
+    if (document.documentElement.dataset.reduce==="yes" || matchMedia("(prefers-reduced-motion: reduce)").matches || !panel.animate) {
       finish();
       return;
     }

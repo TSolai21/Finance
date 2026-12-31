@@ -1,7 +1,7 @@
 .ram {
   --ink: var(--foreground, #121715);
   --grey: var(--secondary, #616864);
-  --green: #0a8255;
+  --green: var(--brand21);
   --soft: var(--field, #f6f7f6);
   --gap: clamp(13px, 1.35vw, 24px);
   --pad: clamp(17px, 1.55vw, 28px);
@@ -170,7 +170,7 @@
   padding: 6px 6px 19px 9px;
 }
 .emerald {
-  background: #0d8455;
+  background: var(--brand21);
   color: white;
   flex: 1;
   min-height: 158px;
@@ -228,7 +228,7 @@
   letter-spacing: -0.045em;
 }
 .ram .quick button {
-  color: var(--mint, #076541);
+  color: var(--mint, var(--deep21));
   background: var(--tint, #e1f5eb);
   font-size: 12px;
   gap: 3px;
@@ -331,7 +331,7 @@
 .pillars button[aria-pressed="true"] i {
   background:
     repeating-linear-gradient(133deg, #00452c66 0 1px, transparent 1px 6px),
-    #0d8858;
+    var(--brand21);
 }
 .pillars button span {
   position: absolute;
@@ -349,7 +349,7 @@
   line-height: 1.3;
   white-space: nowrap;
   font-style: normal;
-  background: #077b50;
+  background: var(--brand21);
   border-radius: 20px;
   color: white;
   padding: 5px 8px;
@@ -374,7 +374,7 @@
   height: 14px;
   border-radius: 50%;
   border: 2px solid var(--edge, white);
-  background: #08794e;
+  background: var(--brand21);
 }
 .ram .splitPanel {
   grid-area: split;
@@ -454,7 +454,7 @@
 .ram .reset,
 .ram .voucher a {
   font-weight: 650;
-  color: var(--mint, #066e49);
+  color: var(--mint, var(--deep21));
   padding: 13px 0 2px;
 }
 .ram .desk {
@@ -521,7 +521,7 @@
   display: grid;
   place-items: center;
   background: var(--tint, #d9f1e4);
-  color: var(--mint, #145d3b);
+  color: var(--mint, var(--deep21));
   border-radius: 50%;
   width: 34px;
   height: 34px;
@@ -559,7 +559,7 @@
   border-radius: 50%;
   width: 7px;
   height: 7px;
-  background: #22b772;
+  background: var(--brand21);
   box-shadow: 0 0 0 3px var(--edge, #e2f7ec);
 }
 .state[data-status="Draft"]:before {
@@ -619,7 +619,7 @@
   border-bottom: 1px solid var(--edge, #edf1ed);
 }
 .ram .person > span:last-child {
-  color: var(--mint, #086345);
+  color: var(--mint, var(--deep21));
   font-size: 13px;
 }
 .ram[data-role="Staff"] .board {
@@ -720,7 +720,7 @@
     font-size: 14px;
   }
   .ram .actions .primary:hover {
-    background: #086943;
+    background: var(--deep21);
   }
   .ram .portfolio {
     gap: 9px;

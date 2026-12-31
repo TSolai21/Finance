@@ -1,6 +1,11 @@
 "use client";
 
-import { ContentLoader } from '@/components/ui/ContentLoader'
+import { clearChanges, discard, useWrite } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
+import {Haptics,NotificationType} from "@capacitor/haptics";
+import { Capacitor } from "@capacitor/core";
+import { read } from "@/components/ui/Experience";
+import { ContentLoader } from "@/components/ui/ContentLoader";
 import { Portrait } from "@/components/ui/Portrait";
 import { useWorkspace } from "@/store/workspace";
 import { useRef, useState, useMemo, useEffect } from "react";
@@ -13,7 +18,7 @@ import {
   Users,
   CheckCircle2,
 } from "lucide-react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Select from "react-select";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/appStore";
@@ -49,6 +54,7 @@ interface CenterClientRow {
 }
 
 export default function CollectionForm() {
+  const { displayMoney, displayText } = useMoneyDisplay();
   const router = useRouter();
   const queryClient = useQueryClient();
   const user = useAppStore((state) => state.user);
@@ -104,14 +110,48 @@ export default function CollectionForm() {
     1: 0,
   });
 
+  const saving = useRef(false);
+  const audio = useRef<AudioContext | null>(null);
+  const [saved, setSaved] = useState<{
+    url: string;
+    amount: number;
+    label: string;
+  } | null>(null);
+  function complete(url: string, amount: number, label: string) {
+    setSaved({ url, amount, label });
+    clearChanges();
+    try {
+      if (
+        Capacitor.isNativePlatform() &&
+        Capacitor.isPluginAvailable("Haptics")
+      ) {
+        void Haptics
+          .notification({ type: NotificationType.Success })
+          .catch(() => navigator.vibrate?.(26));
+      } else navigator.vibrate?.(26);
+      const ctx = audio.current;
+      if (ctx) {
+        const osc = ctx.createOscillator(),
+          gain = ctx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.value = 0.06;
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+        osc.connect(gain).connect(ctx.destination);
+        osc.onended = () => void ctx.close();
+        osc.start();
+        osc.stop(ctx.currentTime + 0.2);
+        audio.current = null;
+      }
+    } catch {}
+  }
   // Centers query
   const { data: centers, isLoading: loadingCenters } = useQuery({
     queryKey: ["centers-collections"],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from("centers")
         .select("id, name, meeting_day, branches(name)");
-      return data || [];
+      if(error)throw error;return data || [];
     },
   });
 
@@ -119,7 +159,7 @@ export default function CollectionForm() {
   const { data: activeLoans, isLoading: loadingActiveLoans } = useQuery({
     queryKey: ["active-loans-full"],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from("loans")
         .select(
           `
@@ -146,7 +186,7 @@ export default function CollectionForm() {
         `,
         )
         .eq("status", "Active");
-      return data || [];
+      if(error)throw error;return data || [];
     },
   });
 
@@ -241,18 +281,20 @@ export default function CollectionForm() {
   }, [activeLoans, selectedLoanId]);
 
   // Collections for this loan to calculate demand in Single Mode
-  const { data: pastCollections, isLoading: loadingPastCollections } = useQuery({
-    queryKey: ["loan-collections-count", selectedLoanId],
-    queryFn: async () => {
-      if (!selectedLoanId) return [];
-      const { data } = await supabase
-        .from("collections")
-        .select("amount, status")
-        .eq("loan_id", selectedLoanId);
-      return data || [];
+  const { data: pastCollections, isLoading: loadingPastCollections, isError: paymentHistoryError } = useQuery(
+    {
+      queryKey: ["loan-collections-count", selectedLoanId],
+      queryFn: async () => {
+        if (!selectedLoanId) return [];
+        const { data,error } = await supabase
+          .from("collections")
+          .select("amount, status")
+          .eq("loan_id", selectedLoanId);
+        if(error)throw error;return data || [];
+      },
+      enabled: !!selectedLoanId,
     },
-    enabled: !!selectedLoanId,
-  });
+  );
 
   // Demand Metrics Calculation in Single Mode
   const demandInfo = useMemo(() => {
@@ -380,7 +422,7 @@ export default function CollectionForm() {
   };
 
   // Bulk Center Collection Submission Mutation
-  const submitCenterBulkCollections = useMutation({
+  const submitCenterBulkCollections = useWrite({
     mutationFn: async () => {
       setFormError(null);
       if (clientRows.length === 0) {
@@ -417,7 +459,7 @@ export default function CollectionForm() {
             Math.round(row.collectedAmount * 100)
           ) {
             throw new Error(
-              `Split mismatch for ${row.customerName}: Cash (₹${row.cashAmount}) + UPI (₹${row.upiAmount}) must equal Collected (₹${row.collectedAmount}).`,
+              `Split mismatch for ${row.customerName}: Cash (${displayMoney(row.cashAmount)}) + UPI (${displayMoney(row.upiAmount)}) must equal Collected (${displayMoney(row.collectedAmount)}).`,
             );
           }
         }
@@ -429,7 +471,7 @@ export default function CollectionForm() {
         cashDenominationTotal !== bulkTotals.totalCash
       ) {
         throw new Error(
-          `Center Cash Denomination total (₹${cashDenominationTotal}) does not match Total Cash Collections (₹${bulkTotals.totalCash}). Please reconcile physical cash notes.`,
+          `Center Cash Denomination total (${displayMoney(cashDenominationTotal)}) does not match Total Cash Collections (${displayMoney(bulkTotals.totalCash)}). Please reconcile physical cash notes.`,
         );
       }
 
@@ -495,15 +537,22 @@ export default function CollectionForm() {
       queryClient.invalidateQueries({ queryKey: ["overview"] });
       queryClient.invalidateQueries({ queryKey: ["collections"] });
       queryClient.invalidateQueries({ queryKey: ["pending-collections"] });
-      router.push("/collections");
+      complete(
+        "/collections",
+        data.reduce((n, v) => n + Number(v.amount), 0),
+        data.length + " payments",
+      );
     },
     onError: (err: any) => {
+      saving.current = false;
+      void audio.current?.close();
+      audio.current = null;
       setFormError(err.message || "Failed to submit center collections.");
     },
   });
 
   // Single Collection Submission Mutation
-  const createSingleCollection = useMutation({
+  const createSingleCollection = useWrite({
     mutationFn: async () => {
       setFormError(null);
       if (!selectedLoanId) throw new Error("Please select an active loan.");
@@ -532,14 +581,14 @@ export default function CollectionForm() {
         }
         if (Math.round((cAmt + uAmt) * 100) !== Math.round(numAmount * 100)) {
           throw new Error(
-            `Split mismatch: Cash (₹${cAmt}) + UPI (₹${uAmt}) must equal Total Collection (₹${numAmount}).`,
+            `Split mismatch: Cash (${displayMoney(cAmt)}) + UPI (${displayMoney(uAmt)}) must equal Total Collection (${displayMoney(numAmount)}).`,
           );
         }
       }
 
       if (cAmt > 0 && cashDenominationTotal !== cAmt) {
         throw new Error(
-          `Denomination tally (₹${cashDenominationTotal}) must match Cash Amount (₹${cAmt}).`,
+          `Denomination tally (${displayMoney(cashDenominationTotal)}) must match Cash Amount (${displayMoney(cAmt)}).`,
         );
       }
 
@@ -581,9 +630,16 @@ export default function CollectionForm() {
       queryClient.invalidateQueries({ queryKey: ["overview"] });
       queryClient.invalidateQueries({ queryKey: ["collections"] });
       queryClient.invalidateQueries({ queryKey: ["pending-collections"] });
-      router.push(`/collections/${data.id}`);
+      complete(
+        `/collections/${data.id}`,
+        Number(data.amount),
+        data.voucher_number + " · " + data.payment_mode,
+      );
     },
     onError: (err: any) => {
+      saving.current = false;
+      void audio.current?.close();
+      audio.current = null;
       setFormError(err.message || "Failed to submit collection.");
     },
   });
@@ -616,7 +672,7 @@ export default function CollectionForm() {
         "."
       : "";
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault();if(entryMode==="single"&&paymentHistoryError)return;
     if (
       (entryMode === "single" && loadingPastCollections) ||
       issue ||
@@ -625,6 +681,10 @@ export default function CollectionForm() {
       submitCenterBulkCollections.isPending
     )
       return;
+    if (!navigator.onLine) {
+      setFormError("You’re offline. Reconnect to save your draft.");
+      return;
+    }
     if (entryMode === "single" && paymentMode !== "Cash" && !utrNumber.trim()) {
       setFormError("Enter a transaction reference.");
       return;
@@ -633,10 +693,41 @@ export default function CollectionForm() {
     review.current?.showModal();
   };
 
-  if (loadingCenters || loadingActiveLoans) return <ContentLoader view="form" label="Loading payment options" />
+  if (saved)
+    return (
+      <section className="saved21" role="status">
+        <svg viewBox="0 0 56 56" width="56" height="56" className="tick22" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="28" cy="28" r="24" pathLength="1"/><path pathLength="1" d="M16 28l8 8 16-17"/></svg>
+        <h2>Draft saved</h2>
+        <strong>{displayMoney(saved.amount.toLocaleString("en-IN"))}</strong>
+        <p>{saved.label}</p>
+        <p>Open the draft to submit it for approval.</p>
+        <button onClick={() => router.push(saved.url)}>
+          View {saved.url === "/collections" ? "collections" : "draft"}
+        </button>
+        <button
+          onClick={() => {
+            clearPayment();
+            setSelectedLoanId("");
+            setSelectedCenterId("");
+            setPicking(true);
+            setEntryMode("single");
+            setSaved(null);
+            saving.current = false;
+            router.replace("/collections/new");
+          }}
+        >
+          Next borrower
+        </button>
+      </section>
+    );
+  if (loadingCenters || loadingActiveLoans)
+    return <ContentLoader view="form" label="Loading payment options" />;
 
   return (
-    <div className="entry-page ram-entry">
+    <div
+      className="entry-page ram-entry"
+      
+    >
       <div
         className="w-full sm:w-[95%] max-w-[1160px] max-h-[95dvh] sm:max-h-[90dvh] bg-slate-50 rounded-t-[32px] sm:rounded-2xl overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-300 relative"
         onClick={(e) => e.stopPropagation()}
@@ -662,9 +753,9 @@ export default function CollectionForm() {
               <div className="bg-slate-200/80 p-1 rounded-xl flex items-center text-[11px] sm:text-xs font-bold">
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (entryMode !== "center-bulk") {
-                      clearPayment();
+                      if(!await discard())return;clearPayment();
                       setSelectedLoanId("");
                       setPicking(true);
                       setEntryMode("center-bulk");
@@ -680,9 +771,9 @@ export default function CollectionForm() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (entryMode !== "single") {
-                      clearPayment();
+                      if(!await discard())return;clearPayment();
                       setEntryMode("single");
                     }
                   }}
@@ -698,7 +789,10 @@ export default function CollectionForm() {
 
               <button
                 aria-label="Close payment entry"
-                onClick={() => router.back()}
+                onClick={async () =>
+                  (await discard()) &&
+                  router.back()
+                }
                 className="p-2 rounded-full hover:bg-slate-200 text-slate-500 transition-colors active-press bg-white shadow-xs border border-slate-100"
               >
                 <X size={20} />
@@ -717,7 +811,7 @@ export default function CollectionForm() {
                 <p className="font-bold text-sm text-rose-900 mb-0.5">
                   Validation Error
                 </p>
-                <p>{formError}</p>
+                <p>{displayText(formError)}</p>
               </div>
             </div>
           )}
@@ -752,8 +846,8 @@ export default function CollectionForm() {
                         (o) => o.value === singleProductFilter,
                       )}
                       options={SINGLE_PRODUCT_FILTERS}
-                      onChange={(opt: any) => {
-                        setSingleProductFilter((opt?.value || "ALL") as any);
+                      onChange={async (opt: any) => {
+                        if(!await discard())return;setSingleProductFilter((opt?.value || "ALL") as any);
                         clearPayment();
                         setSelectedLoanId("");
                       }}
@@ -776,7 +870,9 @@ export default function CollectionForm() {
                         label: `${c.name} (${(c.branches as any)?.name || "Branch"} • Meeting: ${c.meeting_day || "N/A"})`,
                       })) || []
                     }
-                    onChange={(opt) => {
+                    value={selectedCenterId?{value:selectedCenterId,label:centers?.find(c=>c.id===selectedCenterId)?.name||"Selected center"}:null}
+                    onChange={async (opt) => {
+                      if(!await discard())return
                       setSelectedCenterId(opt?.value || "");
                       clearPayment();
                       setSelectedLoanId("");
@@ -807,10 +903,10 @@ export default function CollectionForm() {
                       }
                       options={filteredLoans.map((l: any) => ({
                         value: l.id,
-                        label: `${l.loan_id} [${l.loan_products?.type || "MF"}] • ${l.customers?.full_name} (${l.customers?.client_id}) • Due: ₹${l.emi_amount || "Part-Pay"}`,
+                        label: `${l.loan_id} [${l.loan_products?.type || "MF"}] • ${l.customers?.full_name} (${l.customers?.client_id}) • Due: ${displayMoney(l.emi_amount || "Part-Pay")}`,
                       }))}
-                      onChange={(opt) => {
-                        clearPayment();
+                      onChange={async (opt) => {
+                        if(!await discard())return;clearPayment();
                         setSelectedLoanId(opt?.value || "");
                         setPicking(!opt);
                         if (opt) {
@@ -888,7 +984,7 @@ export default function CollectionForm() {
                                     {row.loanNumber}
                                   </span>
                                   <span className="text-slate-400">
-                                    • Due: ₹{row.dueAmount.toLocaleString()}
+                                    • Due: {displayMoney(row.dueAmount.toLocaleString())}
                                   </span>
                                 </div>
                               </div>
@@ -927,7 +1023,7 @@ export default function CollectionForm() {
                                 <input
                                   type="number"
                                   min="0"
-                                  value={row.collectedAmount || ""}
+                                  data-money="" value={row.collectedAmount || ""}
                                   onChange={(e) =>
                                     updateRow(idx, {
                                       collectedAmount:
@@ -1017,7 +1113,7 @@ export default function CollectionForm() {
                                     <input
                                       type="number"
                                       min="0"
-                                      value={row.cashAmount || ""}
+                                      data-money="" value={row.cashAmount || ""}
                                       onChange={(e) => {
                                         const c =
                                           parseFloat(e.target.value) || 0;
@@ -1033,7 +1129,7 @@ export default function CollectionForm() {
                                     <input
                                       type="number"
                                       min="0"
-                                      value={row.upiAmount || ""}
+                                      data-money="" value={row.upiAmount || ""}
                                       readOnly
                                       aria-label="Calculated UPI"
                                       className="w-full text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50/40 outline-none"
@@ -1106,13 +1202,13 @@ export default function CollectionForm() {
                                   {row.loanNumber}
                                 </td>
                                 <td className="px-4 py-3 font-mono font-bold text-slate-600">
-                                  ₹{row.dueAmount.toLocaleString()}
+                                  {displayMoney(row.dueAmount.toLocaleString())}
                                 </td>
                                 <td className="px-4 py-3">
                                   <input
                                     type="number"
                                     min="0"
-                                    value={row.collectedAmount || ""}
+                                    data-money="" value={row.collectedAmount || ""}
                                     onChange={(e) =>
                                       updateRow(idx, {
                                         collectedAmount:
@@ -1187,7 +1283,7 @@ export default function CollectionForm() {
                                           <input
                                             type="number"
                                             min="0"
-                                            value={row.cashAmount || ""}
+                                            data-money="" value={row.cashAmount || ""}
                                             onChange={(e) => {
                                               const c =
                                                 parseFloat(e.target.value) || 0;
@@ -1203,7 +1299,7 @@ export default function CollectionForm() {
                                           <input
                                             type="number"
                                             min="0"
-                                            value={row.upiAmount || ""}
+                                            data-money="" value={row.upiAmount || ""}
                                             readOnly
                                             aria-label="Calculated UPI"
                                             className="w-full text-[11px] font-mono font-bold px-1.5 py-1 rounded border border-indigo-300 bg-indigo-50/40 outline-none"
@@ -1297,7 +1393,7 @@ export default function CollectionForm() {
                           Total Center Demand
                         </span>
                         <p className="text-lg font-black text-slate-800 font-mono mt-0.5">
-                          ₹{bulkTotals.totalDue.toLocaleString()}
+                          {displayMoney(bulkTotals.totalDue.toLocaleString())}
                         </p>
                       </div>
 
@@ -1306,7 +1402,7 @@ export default function CollectionForm() {
                           Total Cash Collected
                         </span>
                         <p className="text-lg font-black text-emerald-700 font-mono mt-0.5">
-                          ₹{bulkTotals.totalCash.toLocaleString()}
+                          {displayMoney(bulkTotals.totalCash.toLocaleString())}
                         </p>
                       </div>
 
@@ -1315,7 +1411,7 @@ export default function CollectionForm() {
                           Total UPI Collected
                         </span>
                         <p className="text-lg font-black text-indigo-700 font-mono mt-0.5">
-                          ₹{bulkTotals.totalUpi.toLocaleString()}
+                          {displayMoney(bulkTotals.totalUpi.toLocaleString())}
                         </p>
                       </div>
 
@@ -1324,7 +1420,7 @@ export default function CollectionForm() {
                           Net Center Collection
                         </span>
                         <p className="text-xl font-black text-indigo-950 font-mono mt-0.5">
-                          ₹{bulkTotals.totalCollected.toLocaleString()}
+                          {displayMoney(bulkTotals.totalCollected.toLocaleString())}
                         </p>
                       </div>
                     </div>
@@ -1333,7 +1429,7 @@ export default function CollectionForm() {
 
                 {/* TOTAL CENTER CASH DENOMINATION CALCULATOR */}
                 {bulkTotals.totalCash > 0 && (
-                  <section className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-xs">
+                  <section className="paymentPanel22 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-xs">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 border-b border-slate-100 pb-3 gap-2">
                       <div className="flex items-center space-x-2">
                         <Banknote size={20} className="text-emerald-600" />
@@ -1366,9 +1462,9 @@ export default function CollectionForm() {
                                 : "text-rose-600 font-bold text-sm"
                             }
                           >
-                            ₹{cashDenominationTotal.toLocaleString()}
+                            {displayMoney(cashDenominationTotal.toLocaleString())}
                           </strong>{" "}
-                          / ₹{bulkTotals.totalCash.toLocaleString()}
+                          / {displayMoney(bulkTotals.totalCash.toLocaleString())}
                         </div>
                       </div>
                     </div>
@@ -1400,10 +1496,8 @@ export default function CollectionForm() {
                     {cashDenominationTotal !== bulkTotals.totalCash && (
                       <p className="text-xs text-rose-600 mt-3 flex items-center font-semibold">
                         <AlertCircle size={15} className="mr-1.5 shrink-0" />
-                        Denomination total (₹
-                        {cashDenominationTotal.toLocaleString()}) does not match
-                        Total Cash Collections (₹
-                        {bulkTotals.totalCash.toLocaleString()}). Please balance
+                        Denomination total ({displayMoney(cashDenominationTotal.toLocaleString())}) does not match
+                        Total Cash Collections ({displayMoney(bulkTotals.totalCash.toLocaleString())}). Please balance
                         cash count before submitting.
                       </p>
                     )}
@@ -1415,12 +1509,21 @@ export default function CollectionForm() {
             {/* SINGLE CLIENT ENTRY MODE */}
             {entryMode === "single" && (
               <>
-                {currentLoan && loadingPastCollections && <ContentLoader view="summary" label="Loading payment history" />}
-                {currentLoan && !loadingPastCollections && demandInfo && (
+                {currentLoan && loadingPastCollections && (
+                  <ContentLoader
+                    view="summary"
+                    label="Loading payment history"
+                  />
+                )}
+                {currentLoan && !paymentHistoryError && !loadingPastCollections && demandInfo && (
                   <div className="bg-indigo-50/70 p-4 rounded-xl border border-indigo-100">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-indigo-100 pb-2 mb-3">
                       <span className="text-xs font-bold text-indigo-900">
-                        <Portrait person={currentLoan.customers as any} size={32} />{" "}{(currentLoan.customers as any)?.full_name} (
+                        <Portrait
+                          person={currentLoan.customers as any}
+                          size={32}
+                        />{" "}
+                        {(currentLoan.customers as any)?.full_name} (
                         {(currentLoan.customers as any)?.client_id})
                       </span>
                       <button
@@ -1439,7 +1542,7 @@ export default function CollectionForm() {
                           Current EWI
                         </span>
                         <span className="text-base font-bold text-slate-800">
-                          ₹{demandInfo.currentDemand.toLocaleString()}
+                          {displayMoney(demandInfo.currentDemand.toLocaleString())}
                         </span>
                       </div>
                       <div className="bg-white p-2.5 rounded-lg border border-indigo-100">
@@ -1449,7 +1552,7 @@ export default function CollectionForm() {
                         <span
                           className={`text-base font-bold ${demandInfo.arrears > 0 ? "text-rose-600" : "text-slate-800"}`}
                         >
-                          ₹{demandInfo.arrears.toLocaleString()}
+                          {displayMoney(demandInfo.arrears.toLocaleString())}
                         </span>
                       </div>
                       <div className="bg-white p-2.5 rounded-lg border border-indigo-100">
@@ -1457,7 +1560,7 @@ export default function CollectionForm() {
                           Total Demand
                         </span>
                         <span className="text-base font-extrabold text-indigo-700">
-                          ₹{demandInfo.totalDemand.toLocaleString()}
+                          {displayMoney(demandInfo.totalDemand.toLocaleString())}
                         </span>
                       </div>
                       <div className="bg-white p-2.5 rounded-lg border border-indigo-100">
@@ -1465,14 +1568,14 @@ export default function CollectionForm() {
                           Outstanding
                         </span>
                         <span className="text-base font-bold text-slate-800">
-                          ₹{demandInfo.outstandingBalance.toLocaleString()}
+                          {displayMoney(demandInfo.outstandingBalance.toLocaleString())}
                         </span>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <section className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-xs">
+                <section className="paymentPanel22 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-xs">
                   <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
                     Payment details
                   </h2>
@@ -1514,7 +1617,7 @@ export default function CollectionForm() {
                       <input
                         type="number"
                         required
-                        value={amount}
+                        data-money="" value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                         placeholder="e.g. 750"
                         aria-label="Collection amount in rupees"
@@ -1566,7 +1669,7 @@ export default function CollectionForm() {
                           required
                           aria-label="Cash portion"
                           inputMode="decimal"
-                          value={splitCashAmount}
+                          data-money="" value={splitCashAmount}
                           onChange={(e) => setSplitCashAmount(e.target.value)}
                           placeholder="e.g. 400"
                           className="w-full rounded-lg border border-emerald-300 bg-white px-3.5 py-2 text-sm font-black text-emerald-800 outline-none focus:border-emerald-600 font-mono"
@@ -1581,7 +1684,7 @@ export default function CollectionForm() {
                           min="1"
                           required
                           aria-label="UPI portion"
-                          value={splitUpiAmount}
+                          data-money="" value={splitUpiAmount}
                           readOnly
                           placeholder="Calculated"
                           className="w-full rounded-lg border border-indigo-300 bg-white px-3.5 py-2 text-sm font-black text-indigo-800 outline-none focus:border-indigo-600 font-mono"
@@ -1611,9 +1714,9 @@ export default function CollectionForm() {
                                 : "text-rose-600 font-bold"
                             }
                           >
-                            ₹{cashDenominationTotal.toLocaleString()}
+                            {displayMoney(cashDenominationTotal.toLocaleString())}
                           </strong>{" "}
-                          / ₹{targetCashAmount.toLocaleString()}
+                          / {displayMoney(targetCashAmount.toLocaleString())}
                         </div>
                       </div>
 
@@ -1644,7 +1747,7 @@ export default function CollectionForm() {
                   )}
 
                   {paymentMode !== "Cash" && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 pt-5 border-t border-slate-100">
+                    <div className="paymentPanel22 grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 pt-5 border-t border-slate-100">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           UTR / Transaction Number *
@@ -1668,26 +1771,31 @@ export default function CollectionForm() {
             {/* Actions */}
             {issue && (
               <p role="status" className="text-sm text-amber-900">
-                {issue}
+                {displayText(issue)}
               </p>
             )}
             <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:space-x-3 sticky bottom-0 bg-slate-50 py-3 z-10">
               <button
                 type="button"
-                onClick={() => router.push("/collections")}
+                onClick={async () =>
+                  (await discard()) &&
+                  router.push("/collections")
+                }
                 className="px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors text-center"
               >
                 Cancel
               </button>
               <button
-                type="submit"
+                type="submit" aria-busy={createSingleCollection.isPending || submitCenterBulkCollections.isPending}
                 disabled={
                   !!issue ||
                   submitCenterBulkCollections.isPending ||
                   createSingleCollection.isPending ||
                   (entryMode === "center-bulk"
                     ? !selectedCenterId || !bulkTotals.collectedCount
-                    : loadingPastCollections || !currentLoan || !(Number(amount) > 0))
+                    : paymentHistoryError || loadingPastCollections ||
+                      !currentLoan ||
+                      !(Number(amount) > 0))
                 }
                 className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-8 py-3 rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-indigo-200 transition-all active:scale-95 flex items-center justify-center disabled:opacity-70"
               >
@@ -1705,6 +1813,7 @@ export default function CollectionForm() {
             className="pay-review"
           >
             <h2 id="review-title">Payment review</h2>
+            <small className="draftLabel22">Draft · {entryMode==="single"?paymentMode:"Group collection"}</small>
             <p>
               {entryMode === "single"
                 ? (currentLoan?.customers as any)?.full_name +
@@ -1714,12 +1823,12 @@ export default function CollectionForm() {
                   " payments · " +
                   centers?.find((c) => c.id === selectedCenterId)?.name}
             </p>
-            <strong>₹{total.toLocaleString("en-IN")}</strong>
+            <strong>{displayMoney(total.toLocaleString("en-IN"))}</strong>
             <div>
-              Cash <b>₹{targetCashAmount.toLocaleString("en-IN")}</b>
+              Cash <b>{displayMoney(targetCashAmount.toLocaleString("en-IN"))}</b>
             </div>
             <div>
-              Digital <b>₹{digital.toLocaleString("en-IN")}</b>
+              Digital <b>{displayMoney(digital.toLocaleString("en-IN"))}</b>
             </div>
             {entryMode === "single" && paymentMode !== "Cash" && (
               <div>
@@ -1734,7 +1843,7 @@ export default function CollectionForm() {
                 .map((r) => (
                   <div key={r.loanId}>
                     {r.customerName} · {r.paymentMode}{" "}
-                    <b>₹{r.collectedAmount.toLocaleString("en-IN")}</b>
+                    <b>{displayMoney(r.collectedAmount.toLocaleString("en-IN"))}</b>
                   </div>
                 ))}
             <p>Saving a draft does not submit it for approval.</p>
@@ -1745,6 +1854,17 @@ export default function CollectionForm() {
               <button
                 type="button"
                 onClick={() => {
+                  if (saving.current) return;
+                  if (!navigator.onLine) {
+                    review.current?.close();
+                    setFormError("Reconnect to save this draft.");
+                    return;
+                  }
+                  saving.current = true;
+                  try {
+                    if (read("sound") === "yes")
+                      audio.current = new AudioContext();
+                  } catch {}
                   review.current?.close();
                   if (entryMode === "single") createSingleCollection.mutate();
                   else submitCenterBulkCollections.mutate();

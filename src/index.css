@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #0c8557;
+  --color-primary: var(--brand21);
 }
 
 :root {
@@ -70,7 +70,7 @@ button:disabled {
   cursor: not-allowed;
 }
 :focus-visible {
-  outline: 3px solid #0a8255 !important;
+  outline: 3px solid var(--brand21) !important;
   outline-offset: 2px;
 }
 main h1 {
@@ -168,7 +168,7 @@ input::placeholder {
   font-weight: 600;
 }
 .pay-review button:last-child {
-  background: #087c52;
+  background: var(--brand21);
   color: white;
   flex: 1;
 }
@@ -203,11 +203,11 @@ input::placeholder {
   --color-indigo-200: #b4e2cb;
   --color-indigo-300: #74c6a1;
   --color-indigo-400: #39a775;
-  --color-indigo-500: #128756;
-  --color-indigo-600: #087d52;
-  --color-indigo-700: #076544;
-  --color-indigo-800: #07563c;
-  --color-indigo-900: #093e2d;
+  --color-indigo-500: var(--brand21);
+  --color-indigo-600: var(--brand21);
+  --color-indigo-700: var(--deep21);
+  --color-indigo-800: var(--deep21);
+  --color-indigo-900: var(--deep21);
   --color-slate-50: #f6f7f6;
   --color-slate-100: #f0f2f1;
   --color-slate-200: #e5e8e6;
@@ -230,7 +230,7 @@ body {
 }
 ::selection {
   background: var(--tint, #b8ead3);
-  color: var(--mint, #073521);
+  color: var(--mint, var(--deep21));
 }
 .premium {
   --g: clamp(14px, 2.1vw, 34px);
@@ -270,7 +270,7 @@ body {
   white-space: nowrap;
 }
 .ramBrand svg {
-  background: #0b8257;
+  background: var(--brand21);
   color: white;
   border-radius: 50%;
   padding: 8px;
@@ -324,7 +324,7 @@ body {
 .identity span {
   font-size: 13px;
   background: var(--tint, #d9eee3);
-  color: var(--mint, #075939);
+  color: var(--mint, var(--deep21));
   font-weight: 750;
   border: 2px solid var(--edge, white);
   box-shadow: 0 0 0 1px var(--edge, #d8e9dd);
@@ -356,7 +356,7 @@ body {
 }
 .toolrail a[aria-current],
 .toolrail a[aria-current]:hover {
-  background: #098255;
+  background: var(--brand21);
   color: white;
 }
 .toolrail a[aria-current] svg {
@@ -519,7 +519,7 @@ body select:not([multiple]):not([size]) {
   transition: background-color .17s, box-shadow .17s;
 }
 .ram select:focus-visible, .ram .filters label:focus-within, .ram .datepick[open] summary {
-  box-shadow: 0 0 0 3px #14855526, inset 0 0 0 1px #138259;
+  box-shadow: 0 0 0 3px #14855526, inset 0 0 0 1px var(--brand21);
 }
 @supports (appearance: base-select) {
   select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) {
@@ -567,8 +567,8 @@ body select:not([multiple]):not([size]) {
     transition: background-color .14s;
   }
   select option::checkmark { order: 1; margin-left: auto; }
-  select option:checked { background: var(--tint, #e5f5ec); color: var(--mint, #066442); font-weight: 680; }
-  select option:is(:hover,:focus-visible) { background: var(--field, #eff5f1); color: var(--mint, #074d34); }
+  select option:checked { background: var(--tint, #e5f5ec); color: var(--mint, var(--deep21)); font-weight: 680; }
+  select option:is(:hover,:focus-visible) { background: var(--field, #eff5f1); color: var(--mint, var(--deep21)); }
   select option:disabled { opacity: .6; }
 }
 @keyframes ram-reveal { from { opacity: 0; translate: 0 5px; } }
@@ -608,7 +608,7 @@ body .ram-portrait {
   overflow: hidden;
   border-radius: 50%;
   background: var(--tint, #dff1e8);
-  color: var(--mint, #075638);
+  color: var(--mint, var(--deep21));
   border: 2px solid var(--edge, #e4f4eb);
   box-shadow: 0 0 0 1px var(--edge, #c6e2d4);
   font-weight: 700;
@@ -705,7 +705,7 @@ dialog::backdrop {
   --ap-note: var(--secondary,#5b6861);
   --ap-line: var(--edge,#e6ebe8);
   --ap-fill: var(--field,#f5f7f6);
-  --ap-green: var(--mint,#087548);
+  --ap-green: var(--mint,var(--brand21));
   margin:auto;
   padding:0;
   border:0;
@@ -728,7 +728,7 @@ dialog::backdrop {
   isolation:isolate;
   overflow:hidden;
   justify-content:space-between;
-  background:linear-gradient(110deg,#05442e,#08774a);
+  background:linear-gradient(110deg,var(--deep21),var(--brand21));
   color:white;
   padding:14px 18px 42px 24px;
 }

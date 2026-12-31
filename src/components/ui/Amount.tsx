@@ -1,11 +1,13 @@
 "use client";
 
+import { mask, useAmountPrivacy } from "@/store/amountPrivacy";
 import { useLayoutEffect, useRef } from "react";
 
 const format = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const rupees = (n: number) => "₹" + format.format(n);
 
 export function Amount({ value }: { value: number }) {
+  const hidden = useAmountPrivacy((s) => s.hidden);
   const label = useRef<HTMLSpanElement>(null);
   const displayed = useRef(0);
   const initial = useRef(true);
@@ -26,7 +28,12 @@ export function Amount({ value }: { value: number }) {
       cancelAnimationFrame(frame);
       paint(value);
     }
-    if (motion.matches || value === from || !Number.isFinite(value)) {
+    if (
+      document.documentElement.dataset.reduce === "yes" ||
+      motion.matches ||
+      value === from ||
+      !Number.isFinite(value)
+    ) {
       finish();
       return;
     }
@@ -44,12 +51,20 @@ export function Amount({ value }: { value: number }) {
       cancelAnimationFrame(frame);
       motion.removeEventListener("change", finish);
     };
-  }, [value]);
+  }, [value, hidden]);
+  if (hidden)
+    return (
+      <span className="ram-total" aria-label="Amount hidden">
+        {mask}
+      </span>
+    );
 
   return (
     <span className="ram-total">
       <span className="ram-final">{rupees(value)}</span>
-      <span aria-hidden="true" ref={label}>{rupees(value)}</span>
+      <span aria-hidden="true" ref={label}>
+        {rupees(value)}
+      </span>
     </span>
   );
 }

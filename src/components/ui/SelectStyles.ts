@@ -3,12 +3,12 @@ import { StylesConfig } from 'react-select'
 export const customSelectStyles: StylesConfig<any, boolean> = {
   control: (base, state) => ({
     ...base,
-    borderColor: state.isFocused ? '#087f53' : 'var(--edge, #dce4de)',
+    borderColor: state.isFocused ? 'var(--brand21)' : 'var(--edge, #dce4de)',
     borderRadius: '0.9rem',
     fontSize: '0.875rem',
     minHeight: '44px',
-    boxShadow: state.isFocused ? '0 0 0 1px #087f53' : 'none',
-    '&:hover': { borderColor: '#087f53' },
+    boxShadow: state.isFocused ? '0 0 0 1px var(--brand21)' : 'none',
+    '&:hover': { borderColor: 'var(--brand21)' },
     backgroundColor: 'var(--field, #ffffff)'
   }),
   input: base => ({ ...base, color: "inherit" }),
@@ -24,13 +24,13 @@ export const customSelectStyles: StylesConfig<any, boolean> = {
   option: (base, state) => ({
     ...base,
     backgroundColor: state.isSelected
-      ? '#087f53'
+      ? 'var(--brand21)'
       : state.isFocused
       ? 'var(--tint, #e4f4ec)'
       : 'transparent',
     color: state.isSelected ? '#ffffff' : 'var(--foreground, #18271e)',
     cursor: 'pointer',
-    '&:active': { backgroundColor: '#056844' }
+    '&:active': { backgroundColor: 'var(--deep21)' }
   }),
   singleValue: (base) => ({
     ...base,

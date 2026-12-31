@@ -17,7 +17,7 @@ export default function Login() {
   const setUser = useAppStore(state => state.setUser)
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
+    e.preventDefault();if(loading)return
     setLoading(true)
     setError('')
     

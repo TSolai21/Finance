@@ -1,5 +1,6 @@
 "use client";
 
+import {discard} from "@/components/ui/Feedback"
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -69,6 +70,7 @@ export function AccountDialog({ account, email, role, branchId, loading, dismiss
       return;
     }
     setFailed(false);
+    if(!await discard())return;
     setBusy(true);
     try {
       await signOut();

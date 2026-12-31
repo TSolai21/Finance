@@ -1,5 +1,8 @@
 "use client";
 
+import { notify } from "@/components/ui/Feedback";
+import {useFilter} from "@/components/ui/Experience"
+import { useMoneyDisplay } from "@/store/amountPrivacy";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { FocusCard } from "@/components/ui/FocusCard";
 import { Amount } from "@/components/ui/Amount";
@@ -57,13 +60,14 @@ type ReportTab =
   | 'pnl'
 
 export default function Reports() {
+  const { displayMoney, displayText } = useMoneyDisplay();
   const profile = useAppStore(state => state.profile)
   const user = useAppStore(state => state.user)
   const isStaff = profile?.role === 'Staff'
 
   const [activeTab, setActiveTab] = useState<ReportTab>('portfolio')
-  const [filterProduct, setFilterProduct] = useState('ALL')
-  const [filterStatus, setFilterStatus] = useState('ALL')
+  const [filterProduct, setFilterProduct] = useFilter('reports-product')
+  const [filterStatus, setFilterStatus] = useFilter('reports-status')
   const [searchTerm, setSearchTerm] = useState('')
   const [reportDate, setReportDate] = useState(() => new Date().toISOString().split('T')[0])
   const [isExportingMaster, setIsExportingMaster] = useState(false)
@@ -72,7 +76,7 @@ export default function Reports() {
     try {
       setIsExportingMaster(true)
       const res = await downloadFullDatabaseAsExcel(supabase)
-      alert(
+      notify(
         `✓ Master Database Export Successful!\n\n` +
         `• Customers: ${res.customersCount}\n` +
         `• Loans: ${res.loansCount}\n` +
@@ -82,7 +86,7 @@ export default function Reports() {
         `Saved as multi-tab Microsoft Excel (.xls) file.`
       )
     } catch (err: any) {
-      alert(`Master Export Error: ${err.message}`)
+      notify(`Master Export Error: ${err.message}`)
     } finally {
       setIsExportingMaster(false)
     }
@@ -92,9 +96,10 @@ export default function Reports() {
   const { data: customers, isLoading: loadingCustomers } = useQuery({
     queryKey: ['report-customers'],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('customers')
         .select('*, centers(name, branches(name))')
+      if(error)throw error
       return data || []
     }
   })
@@ -103,7 +108,7 @@ export default function Reports() {
   const { data: rawLoans, isLoading: loadingRawLoans } = useQuery({
     queryKey: ['report-loans'],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('loans')
         .select(`
           *,
@@ -120,6 +125,7 @@ export default function Reports() {
             centers(name, branches(name))
           )
         `)
+      if(error)throw error
       return data || []
     }
   })
@@ -137,13 +143,14 @@ export default function Reports() {
   const { data: rawCollections, isLoading: loadingRawCollections } = useQuery({
     queryKey: ['report-collections'],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('collections')
         .select(`
           *,
           loans(loan_id, principal_amount, emi_amount, created_by, center_id, loan_products(name, type)),
           customers(full_name, client_id, mobile_number, center_id, centers(name, branches(name)))
         `)
+      if(error)throw error
       return data || []
     }
   })
@@ -162,10 +169,11 @@ export default function Reports() {
   const { data: attendanceRecords, isLoading: loadingAttendanceRecords } = useQuery({
     queryKey: ['report-mf-attendance'],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('mf_attendance')
         .select('*, customers(client_id, full_name, mobile_number), loans(loan_id), centers(name)')
         .order('meeting_date', { ascending: false })
+      if(error)throw error
       return data || []
     }
   })
@@ -217,7 +225,8 @@ export default function Reports() {
   const { data: staffList, isLoading: loadingStaffList } = useQuery({
     queryKey: ['report-staff'],
     queryFn: async () => {
-      const { data } = await supabase.from('profiles').select('id, full_name, role, center_id')
+      const { data,error } = await supabase.from('profiles').select('id, full_name, role, center_id')
+      if(error)throw error
       return data || []
     }
   })
@@ -226,10 +235,11 @@ export default function Reports() {
   const { data: cashDailyRecords, isLoading: loadingCashDailyRecords } = useQuery({
     queryKey: ['report-cash-daily'],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('branch_cash_daily')
         .select('*, branches(name)')
         .order('record_date', { ascending: false })
+      if(error)throw error
       return data || []
     }
   })
@@ -857,9 +867,9 @@ export default function Reports() {
                       <p className="text-slate-400 text-[10px]">Nom: {row.nomineeMobile}</p>
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-700">{row.loanType}</td>
-                    <td className="px-4 py-3 font-bold font-mono text-slate-800">₹{row.emiAmount.toLocaleString()}</td>
-                    <td className="px-4 py-3 font-bold font-mono text-emerald-700">₹{row.amountPaidToday.toLocaleString()}</td>
-                    <td className="px-4 py-3 font-bold font-mono text-slate-600">₹{row.outstandingDemand.toLocaleString()}</td>
+                    <td className="px-4 py-3 font-bold font-mono text-slate-800">{displayMoney(row.emiAmount.toLocaleString())}</td>
+                    <td className="px-4 py-3 font-bold font-mono text-emerald-700">{displayMoney(row.amountPaidToday.toLocaleString())}</td>
+                    <td className="px-4 py-3 font-bold font-mono text-slate-600">{displayMoney(row.outstandingDemand.toLocaleString())}</td>
                     <td className="px-4 py-3 font-medium text-slate-700">
                       <p className="font-semibold text-slate-800">{row.roName}</p>
                       <span className="text-[10px] text-slate-400">{row.staffName}</span>
@@ -949,7 +959,7 @@ export default function Reports() {
                       </span>
                     </td>
                     <td className="px-4 py-3 font-black font-mono text-rose-700 text-sm">
-                      ₹{row.overdueAmount.toLocaleString()}
+                      {displayMoney(row.overdueAmount.toLocaleString())}
                     </td>
                     <td className="px-4 py-3 font-mono text-slate-600">{row.lastCollectionDate}</td>
                     <td className="px-4 py-3 font-medium text-slate-700">
@@ -994,11 +1004,11 @@ export default function Reports() {
                       <div className="mt-2 space-y-1 text-xs text-slate-600">
                         <div className="flex justify-between">
                           <span>Demand Assigned:</span>
-                          <span className="font-mono font-semibold">₹{staff.assignedDemand.toLocaleString()}</span>
+                          <span className="font-mono font-semibold">{displayMoney(staff.assignedDemand.toLocaleString())}</span>
                         </div>
                         <div className="flex justify-between">
                           <span>Achieved:</span>
-                          <span className="font-mono font-semibold text-emerald-700">₹{staff.achievedCollection.toLocaleString()}</span>
+                          <span className="font-mono font-semibold text-emerald-700">{displayMoney(staff.achievedCollection.toLocaleString())}</span>
                         </div>
                         <div className="flex justify-between">
                           <span>Efficiency %:</span>
@@ -1013,7 +1023,7 @@ export default function Reports() {
 
                     <div className="mt-4 pt-3 border-t border-slate-200 flex justify-between items-center">
                       <span className="text-[10px] font-bold text-slate-500 uppercase">Calculated Incentive</span>
-                      <span className="font-black font-mono text-emerald-700 text-base">₹{staff.incentiveAmount.toLocaleString()}</span>
+                      <span className="font-black font-mono text-emerald-700 text-base">{displayMoney(staff.incentiveAmount.toLocaleString())}</span>
                     </div>
                   </div>
                 ))}
@@ -1052,12 +1062,12 @@ export default function Reports() {
                         <span className="text-[10px] font-mono text-slate-400">{row.clientId}</span>
                       </td>
                       <td className="px-4 py-3 font-mono font-bold text-indigo-700">{row.loanNumber}</td>
-                      <td className="px-4 py-3 font-bold font-mono text-emerald-700 text-sm">₹{row.amount.toLocaleString()}</td>
+                      <td className="px-4 py-3 font-bold font-mono text-emerald-700 text-sm">{displayMoney(row.amount.toLocaleString())}</td>
                       <td className="px-4 py-3">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           row.paymentMode === 'Cash' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-purple-50 text-purple-700 border border-purple-200'
                         }`}>
-                          {row.paymentMode}
+                          {displayText(row.paymentMode)}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-mono text-slate-500">{row.utrNumber}</td>
@@ -1106,14 +1116,14 @@ export default function Reports() {
                 {cashBookRows.map((r, idx) => (
                   <tr key={idx} className="hover:bg-slate-50/60 font-semibold">
                     <td className="px-4 py-3 text-slate-700">{r.date}</td>
-                    <td className="px-4 py-3 text-slate-800">₹{r.openingBalance.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-emerald-700">+ ₹{r.cashReceived.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-purple-700">₹{r.digitalReceived.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-rose-700">- ₹{r.disbursementsPaid.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-rose-700">- ₹{r.branchExpenses.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-slate-600">₹{r.hoHandover.toLocaleString()}</td>
-                    <td className="px-4 py-3 font-bold text-indigo-900 text-sm">₹{r.closingBalance.toLocaleString()}</td>
-                    <td className="px-4 py-3 font-bold text-slate-900 text-sm">₹{r.physicalCash.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-slate-800">{displayMoney(r.openingBalance.toLocaleString())}</td>
+                    <td className="px-4 py-3 text-emerald-700">+ {displayMoney(r.cashReceived.toLocaleString())}</td>
+                    <td className="px-4 py-3 text-purple-700">{displayMoney(r.digitalReceived.toLocaleString())}</td>
+                    <td className="px-4 py-3 text-rose-700">- {displayMoney(r.disbursementsPaid.toLocaleString())}</td>
+                    <td className="px-4 py-3 text-rose-700">- {displayMoney(r.branchExpenses.toLocaleString())}</td>
+                    <td className="px-4 py-3 text-slate-600">{displayMoney(r.hoHandover.toLocaleString())}</td>
+                    <td className="px-4 py-3 font-bold text-indigo-900 text-sm">{displayMoney(r.closingBalance.toLocaleString())}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900 text-sm">{displayMoney(r.physicalCash.toLocaleString())}</td>
                     <td className="px-4 py-3 font-sans">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                         {r.status}
@@ -1134,28 +1144,28 @@ export default function Reports() {
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs text-center">
               <span className="text-[10px] uppercase font-bold text-slate-500">Principal Disbursed</span>
               <p className="text-xl font-black text-slate-800 mt-1 font-mono">
-                ₹{outstandingBreakdown.principalDisbursed.toLocaleString()}
+                {displayMoney(outstandingBreakdown.principalDisbursed.toLocaleString())}
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs text-center">
               <span className="text-[10px] uppercase font-bold text-indigo-600">Principal Outstanding</span>
               <p className="text-xl font-black text-indigo-700 mt-1 font-mono">
-                ₹{outstandingBreakdown.principalOutstanding.toLocaleString()}
+                {displayMoney(outstandingBreakdown.principalOutstanding.toLocaleString())}
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs text-center">
               <span className="text-[10px] uppercase font-bold text-amber-600">Interest Due / Accrued</span>
               <p className="text-xl font-black text-amber-700 mt-1 font-mono">
-                ₹{outstandingBreakdown.interestDue.toLocaleString()}
+                {displayMoney(outstandingBreakdown.interestDue.toLocaleString())}
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs text-center bg-indigo-50/50 border-indigo-200">
               <span className="text-[10px] uppercase font-bold text-indigo-900">Total Net Receivable</span>
               <p className="text-xl font-black text-indigo-950 mt-1 font-mono">
-                ₹{outstandingBreakdown.totalReceivable.toLocaleString()}
+                {displayMoney(outstandingBreakdown.totalReceivable.toLocaleString())}
               </p>
             </div>
           </div>
@@ -1192,8 +1202,8 @@ export default function Reports() {
                       <span className="text-[10px] font-mono text-slate-400">{(l.customers as any)?.client_id}</span>
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-700">{l.loan_products?.name || 'Micro Finance'}</td>
-                    <td className="px-4 py-3 font-black font-mono text-slate-900 text-sm">₹{l.principal_amount?.toLocaleString()}</td>
-                    <td className="px-4 py-3 font-mono text-slate-600">₹{(l.processing_fee || 0).toLocaleString()}</td>
+                    <td className="px-4 py-3 font-black font-mono text-slate-900 text-sm">{displayMoney(l.principal_amount?.toLocaleString())}</td>
+                    <td className="px-4 py-3 font-mono text-slate-600">{displayMoney((l.processing_fee || 0).toLocaleString())}</td>
                     <td className="px-4 py-3 font-mono text-slate-600">{l.created_at?.split('T')[0]}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">
                       {staffList?.find(s => s.id === l.created_by || s.center_id === (l.customers as any)?.center_id)?.full_name || 'Field Officer'}
@@ -1228,7 +1238,7 @@ export default function Reports() {
             {Object.entries(portfolioMetrics.productBreakdown).map(([name,data])=>{
               const share = portfolioMetrics.totalDisbursed ? data.disbursed / portfolioMetrics.totalDisbursed : 0
               return <div key={name}>
-                <div><strong>{name}</strong><span>₹{data.disbursed.toLocaleString("en-IN")}</span></div>
+                <div><strong>{name}</strong><span>{displayMoney(data.disbursed.toLocaleString("en-IN"))}</span></div>
                 <div className="share-bar"><i style={{width:share*100+"%"}} /></div>
                 <div><small>{data.count} {data.count===1?"loan":"loans"}</small><small>{+(share*100).toFixed(1)}%</small></div>
               </div>
@@ -1306,15 +1316,15 @@ export default function Reports() {
           <div className="space-y-3 text-xs">
             <div className="flex justify-between py-1 border-b border-slate-100">
               <span className="font-semibold text-slate-700">Gross Operational Incomes:</span>
-              <span className="font-mono font-bold text-emerald-700">₹{pnlMetrics.totalIncome.toLocaleString()}</span>
+              <span className="font-mono font-bold text-emerald-700">{displayMoney(pnlMetrics.totalIncome.toLocaleString())}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
               <span className="font-semibold text-slate-700">Operating Expenses & Salaries:</span>
-              <span className="font-mono font-bold text-rose-700">- ₹{pnlMetrics.totalExpenses.toLocaleString()}</span>
+              <span className="font-mono font-bold text-rose-700">- {displayMoney(pnlMetrics.totalExpenses.toLocaleString())}</span>
             </div>
             <div className="flex justify-between py-2 border-t-2 border-slate-800 font-bold text-sm">
               <span>Net Branch Margin:</span>
-              <span className="font-mono text-emerald-700">₹{pnlMetrics.netProfit.toLocaleString()}</span>
+              <span className="font-mono text-emerald-700">{displayMoney(pnlMetrics.netProfit.toLocaleString())}</span>
             </div>
           </div>
         </div>

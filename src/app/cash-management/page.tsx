@@ -1,9 +1,11 @@
 "use client";
 
+import { discard, hasChanges, confirmAction, notify, clearChanges } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import {
   Banknote,
@@ -23,6 +25,7 @@ import { calculateBranchDailyReconciliation, BranchDailyFinancialPosition } from
 import { exportToCSV } from '@/lib/exporter'
 
 export default function BranchCashManagement() {
+  const { displayMoney } = useMoneyDisplay();
   const queryClient = useQueryClient()
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0])
   const [selectedBranchId, setSelectedBranchId] = useState('')
@@ -44,7 +47,8 @@ export default function BranchCashManagement() {
   const { data: branches, isLoading: loadingBranches } = useQuery({
     queryKey: ['branches-cash'],
     queryFn: async () => {
-      const { data } = await supabase.from('branches').select('*')
+      const { data,error } = await supabase.from('branches').select('*')
+      if(error)throw error
       return data || []
     }
   })
@@ -55,12 +59,13 @@ export default function BranchCashManagement() {
     queryKey: ['existing-cash-record', selectedDate, activeBranchId],
     queryFn: async () => {
       if (!activeBranchId) return null
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('branch_cash_daily')
         .select('*')
         .eq('branch_id', activeBranchId)
         .eq('record_date', selectedDate)
         .maybeSingle()
+      if(error)throw error
       return data || null
     },
     enabled: !!selectedDate && !!activeBranchId
@@ -68,6 +73,7 @@ export default function BranchCashManagement() {
 
   // Sync inputs from database record when loaded
   useMemo(() => {
+    if(hasChanges())return
     if (existingCashRecord) {
       setOpeningCash(existingCashRecord.opening_cash || 0)
       setBranchExpenses(existingCashRecord.branch_expenses || 0)
@@ -78,20 +84,21 @@ export default function BranchCashManagement() {
       setPhysicalCashCounted(existingCashRecord.physical_cash_counted || 0)
       setDayEndClosed(existingCashRecord.status === 'Reconciled')
     } else {
-      setDayEndClosed(false)
+      setOpeningCash(0);setBranchExpenses(0);setOtherReceipts(0);setOtherPayments(0);setStaffHandover(0);setHoHandover(0);setPhysicalCashCounted(0);setDayEndClosed(false)
     }
-  }, [existingCashRecord])
+  }, [existingCashRecord,selectedDate,activeBranchId])
 
   // Fetch Collections for the selected date from database
   const { data: dayCollections, isLoading: loadingDayCollections } = useQuery({
     queryKey: ['day-collections', selectedDate],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('collections')
         .select('*')
         .eq('status', 'Approved')
         .gte('created_at', `${selectedDate}T00:00:00`)
         .lte('created_at', `${selectedDate}T23:59:59`)
+      if(error)throw error
       return data || []
     }
   })
@@ -100,12 +107,13 @@ export default function BranchCashManagement() {
   const { data: pendingCollections, isLoading: loadingPendingCollections } = useQuery({
     queryKey: ['day-pending-collections', selectedDate],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('collections')
         .select('id, amount, status, voucher_number, customers(full_name, client_id)')
         .eq('status', 'Pending Approval')
         .gte('created_at', `${selectedDate}T00:00:00`)
         .lte('created_at', `${selectedDate}T23:59:59`)
+      if(error)throw error
       return data || []
     }
   })
@@ -114,11 +122,12 @@ export default function BranchCashManagement() {
   const { data: dayDisbursements, isLoading: loadingDayDisbursements } = useQuery({
     queryKey: ['day-disbursements', selectedDate],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from('loans')
         .select('*')
         .eq('status', 'Active')
         .or(`disbursement_date.eq.${selectedDate},created_at.gte.${selectedDate}T00:00:00`)
+      if(error)throw error
       return data || []
     }
   })
@@ -207,7 +216,7 @@ export default function BranchCashManagement() {
           <input
             type="date" aria-label="Ledger date"
             value={selectedDate}
-            onChange={e => setSelectedDate(e.target.value)}
+            onChange={async e => {const value=e.target.value;if(value&&await discard())setSelectedDate(value)}}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold outline-none focus:border-indigo-600 bg-white"
           />
           <button
@@ -235,7 +244,7 @@ export default function BranchCashManagement() {
                 <span className="font-bold text-slate-700">1. Opening Cash Balance</span>
                 <input
                   type="number"
-                  value={openingCash}
+                  data-money="" value={openingCash}
                   onChange={e => setOpeningCash(parseFloat(e.target.value) || 0)}
                   className="w-32 text-right font-black font-mono text-slate-900 border border-slate-300 rounded px-2 py-1 outline-none"
                 />
@@ -248,7 +257,7 @@ export default function BranchCashManagement() {
                   <span className="font-semibold">2. Cash Collections (+)</span>
                 </div>
                 <span className="font-black font-mono text-emerald-700 text-sm">
-                  + ₹{cashCollections.toLocaleString()}
+                  + {displayMoney(cashCollections.toLocaleString())}
                 </span>
               </div>
 
@@ -259,7 +268,7 @@ export default function BranchCashManagement() {
                   <span className="font-semibold">3. Digital / UPI Collections (Bank Account)</span>
                 </div>
                 <span className="font-black font-mono text-purple-700 text-sm">
-                  ₹{digitalCollections.toLocaleString()}
+                  {displayMoney(digitalCollections.toLocaleString())}
                 </span>
               </div>
 
@@ -270,7 +279,7 @@ export default function BranchCashManagement() {
                   <span className="font-semibold">4. Approved Disbursements Paid (-)</span>
                 </div>
                 <span className="font-black font-mono text-rose-700 text-sm">
-                  - ₹{disbursementsPaid.toLocaleString()}
+                  - {displayMoney(disbursementsPaid.toLocaleString())}
                 </span>
               </div>
 
@@ -282,7 +291,7 @@ export default function BranchCashManagement() {
                 </div>
                 <input
                   type="number"
-                  value={branchExpenses}
+                  data-money="" value={branchExpenses}
                   onChange={e => setBranchExpenses(parseFloat(e.target.value) || 0)}
                   className="w-32 text-right font-black font-mono text-rose-700 border border-slate-300 rounded px-2 py-1 outline-none"
                 />
@@ -294,7 +303,7 @@ export default function BranchCashManagement() {
                   <label className="text-[11px] font-semibold text-slate-600 block mb-1">6a. Other Receipts (+)</label>
                   <input
                     type="number"
-                    value={otherReceipts}
+                    data-money="" value={otherReceipts}
                     onChange={e => setOtherReceipts(parseFloat(e.target.value) || 0)}
                     className="w-full text-right font-mono border border-slate-300 rounded px-2 py-1 outline-none"
                   />
@@ -303,7 +312,7 @@ export default function BranchCashManagement() {
                   <label className="text-[11px] font-semibold text-slate-600 block mb-1">6b. Other Payments (-)</label>
                   <input
                     type="number"
-                    value={otherPayments}
+                    data-money="" value={otherPayments}
                     onChange={e => setOtherPayments(parseFloat(e.target.value) || 0)}
                     className="w-full text-right font-mono border border-slate-300 rounded px-2 py-1 outline-none"
                   />
@@ -315,7 +324,7 @@ export default function BranchCashManagement() {
                 <span className="font-semibold text-slate-700">7. Staff Field Cash Handover (+)</span>
                 <input
                   type="number"
-                  value={staffHandover}
+                  data-money="" value={staffHandover}
                   onChange={e => setStaffHandover(parseFloat(e.target.value) || 0)}
                   className="w-32 text-right font-mono border border-slate-300 rounded px-2 py-1 outline-none"
                 />
@@ -326,7 +335,7 @@ export default function BranchCashManagement() {
                 <span className="font-semibold text-slate-700">8. Admin / HO Handover Remittance (-)</span>
                 <input
                   type="number"
-                  value={hoHandover}
+                  data-money="" value={hoHandover}
                   onChange={e => setHoHandover(parseFloat(e.target.value) || 0)}
                   className="w-32 text-right font-mono text-rose-700 border border-slate-300 rounded px-2 py-1 outline-none"
                 />
@@ -336,7 +345,7 @@ export default function BranchCashManagement() {
               <div className="cash-closing p-4 flex items-center justify-between bg-indigo-50/70 border-t-2 border-indigo-200">
                 <span className="font-extrabold text-slate-900 text-sm">Expected closing cash</span>
                 <span className="font-black font-mono text-indigo-900 text-lg">
-                  ₹{reconciliation.closingCashSystem.toLocaleString()}
+                  {displayMoney(reconciliation.closingCashSystem.toLocaleString())}
                 </span>
               </div>
             </div>
@@ -358,7 +367,7 @@ export default function BranchCashManagement() {
                 <input
                   type="number"
                   placeholder="Enter physical cash counted"
-                  value={physicalCashCounted || ''}
+                  data-money="" value={physicalCashCounted || ''}
                   onChange={e => setPhysicalCashCounted(parseFloat(e.target.value) || 0)}
                   className="w-full text-lg font-black text-slate-900 border-2 border-slate-300 rounded-lg p-2.5 outline-none focus:border-indigo-600"
                 />
@@ -367,16 +376,16 @@ export default function BranchCashManagement() {
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
                 <div className="flex justify-between">
                   <span className="text-slate-500">System Expected:</span>
-                  <span className="font-bold text-slate-800">₹{reconciliation.closingCashSystem.toLocaleString()}</span>
+                  <span className="font-bold text-slate-800">{displayMoney(reconciliation.closingCashSystem.toLocaleString())}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Physical Counted:</span>
-                  <span className="font-bold text-slate-800">₹{reconciliation.physicalCashCounted.toLocaleString()}</span>
+                  <span className="font-bold text-slate-800">{displayMoney(reconciliation.physicalCashCounted.toLocaleString())}</span>
                 </div>
                 <div className="flex justify-between pt-2 border-t border-slate-200 font-bold">
                   <span className="text-slate-700">Variance / Difference:</span>
                   <span className={reconciliation.isBalanced ? 'text-emerald-600 font-black' : 'text-rose-600 font-black'}>
-                    ₹{reconciliation.differenceAmount.toLocaleString()}
+                    {displayMoney(reconciliation.differenceAmount.toLocaleString())}
                   </span>
                 </div>
               </div>
@@ -401,19 +410,20 @@ export default function BranchCashManagement() {
                   <>
                     <AlertTriangle size={24} className="mb-1 text-rose-600" />
                     <span>{reconciliation.status.toUpperCase()} DETECTED</span>
-                    <span className="text-[10px] font-normal mt-0.5">Discrepancy: ₹{Math.abs(reconciliation.differenceAmount).toLocaleString()}</span>
+                    <span className="text-[10px] font-normal mt-0.5">Discrepancy: {displayMoney(Math.abs(reconciliation.differenceAmount).toLocaleString())}</span>
                   </>
                 )}
               </div>
 
               <button
                 type="button"
-                disabled={closing} aria-busy={closing}
+                disabled={closing||dayEndClosed||!branches||!dayCollections||!pendingCollections||!dayDisbursements||existingCashRecord===undefined} aria-busy={closing}
                 onClick={async () => {
                   if (pendingCollections && pendingCollections.length > 0) {
                     setDayEndBlockedModal(true)
                     return
                   }
+                  if(closing||dayEndClosed||!await confirmAction("Confirm that the cash count and reconciliation are correct.","Close cash desk"))return
                   setClosing(true)
                   try {
                     const branchId = activeBranchId
@@ -438,10 +448,10 @@ export default function BranchCashManagement() {
                           status: reconciliation.isBalanced ? 'Reconciled' : 'Discrepancy'
                         }, { onConflict: 'branch_id,record_date' })
                     if (error) throw error
-                    setDayEndClosed(true)
+                    clearChanges();setDayEndClosed(true)
                     setDayEndSuccessModal(true)
                   } catch (e: any) {
-                    alert(`Error recording day end: ${e.message}`)
+                    notify(`Error recording day end: ${e.message}`)
                   } finally {
                     setClosing(false)
                   }
@@ -484,7 +494,7 @@ export default function BranchCashManagement() {
                     <span className="font-bold text-slate-800">{col.customers?.full_name}</span>
                     <span className="text-[10px] text-slate-400 block font-mono">{col.voucher_number || col.id.slice(0, 8)}</span>
                   </div>
-                  <span className="font-mono font-bold text-rose-700">₹{col.amount.toLocaleString()}</span>
+                  <span className="font-mono font-bold text-rose-700">{displayMoney(col.amount.toLocaleString())}</span>
                 </div>
               ))}
             </div>

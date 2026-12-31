@@ -1,12 +1,14 @@
 "use client";
 
+import { requestReason, notify, clearChanges, useWrite } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { PersonName } from "@/components/ui/Portrait";
 import { Scope } from "@/components/ui/Scope";
 import { useWorkspace } from "@/store/workspace";
 import { useState, useEffect } from "react";
 import { CheckCircle2, XCircle, MapPin, MessageSquare } from "lucide-react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/appStore";
 import { useTable } from "@/hooks/useTable";
@@ -17,6 +19,7 @@ import {
 } from "@/lib/whatsapp";
 
 export default function Approvals() {
+  const { displayMoney } = useMoneyDisplay();
   const [activeTab, setActiveTab] = useState<
     "collections" | "disbursements" | "reversals"
   >("collections");
@@ -109,7 +112,7 @@ export default function Approvals() {
   });
 
   // Approve / Reject Collection Mutation
-  const updateCollection = useMutation({
+  const updateCollection = useWrite({
     mutationFn: async ({
       id,
       status,
@@ -132,6 +135,7 @@ export default function Approvals() {
       if (error) throw error;
     },
     onSuccess: (_, variables) => {
+      clearChanges();notify("Payment "+variables.status.toLowerCase(),false);
       queryClient.invalidateQueries({ queryKey: ["pending-collections"] });
       queryClient.invalidateQueries({ queryKey: ["collections"] });
       queryClient.invalidateQueries({ queryKey: ["overview"] });
@@ -149,7 +153,7 @@ export default function Approvals() {
   });
 
   // Reverse Approved Collection Mutation (Section 9: Authorized Reversal Process)
-  const reverseCollection = useMutation({
+  const reverseCollection = useWrite({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
       const payload: any = {
         status: "Reversed",
@@ -163,17 +167,18 @@ export default function Approvals() {
       if (error) throw error;
     },
     onSuccess: () => {
+      clearChanges();
       queryClient.invalidateQueries({
         queryKey: ["approved-collections-reversal"],
       });
       queryClient.invalidateQueries({ queryKey: ["collections"] });
       setSelectedCollection(null);
-      alert("Voucher successfully reversed.");
+      notify("Voucher successfully reversed.");
     },
   });
 
   // Approve / Reject Disbursement Mutation (Section 14 & 15: Manager First EMI Control)
-  const updateDisbursement = useMutation({
+  const updateDisbursement = useWrite({
     mutationFn: async ({
       id,
       status,
@@ -203,6 +208,7 @@ export default function Approvals() {
       if (error) throw error;
     },
     onSuccess: () => {
+      clearChanges();notify("Loan decision saved",false);
       queryClient.invalidateQueries({ queryKey: ["pending-disbursements"] });
       queryClient.invalidateQueries({ queryKey: ["loans"] });
       setRejectModalOpen(false);
@@ -358,7 +364,7 @@ export default function Approvals() {
                   </div>
                   <div className="text-right">
                     <span className="text-base font-black text-slate-900 block">
-                      ₹{col.amount.toLocaleString()}
+                      {displayMoney(col.amount.toLocaleString())}
                     </span>
                     <span
                       className={`inline-block px-2 py-0.2 rounded text-[10px] font-bold ${
@@ -439,7 +445,7 @@ export default function Approvals() {
                       {col.loans?.loan_id}
                     </td>
                     <td className="px-5 py-3.5 font-black text-slate-900">
-                      ₹{col.amount.toLocaleString()}
+                      {displayMoney(col.amount.toLocaleString())}
                     </td>
                     <td className="px-5 py-3.5">
                       <span
@@ -542,10 +548,10 @@ export default function Approvals() {
                   </div>
                   <div className="text-right">
                     <span className="text-base font-black text-slate-900 block">
-                      ₹{loan.principal_amount?.toLocaleString()}
+                      {displayMoney(loan.principal_amount?.toLocaleString())}
                     </span>
                     <span className="text-[10px] text-indigo-600 font-bold">
-                      EWI: ₹{loan.emi_amount || "N/A"}
+                      EWI: {displayMoney(loan.emi_amount || "N/A")}
                     </span>
                   </div>
                 </div>
@@ -631,11 +637,11 @@ export default function Approvals() {
                       {loan.loan_products?.name || "Loan"}
                     </td>
                     <td className="px-5 py-3.5 font-extrabold text-slate-900">
-                      ₹{loan.principal_amount.toLocaleString()}
+                      {displayMoney(loan.principal_amount.toLocaleString())}
                     </td>
                     <td className="px-5 py-3.5">
                       <span className="font-bold text-indigo-600">
-                        ₹{loan.emi_amount || "N/A"}
+                        {displayMoney(loan.emi_amount || "N/A")}
                       </span>
                       <span className="text-[11px] text-slate-500 block">
                         {loan.tenure_weeks
@@ -729,7 +735,7 @@ export default function Approvals() {
                   </div>
                   <div className="text-right">
                     <span className="text-base font-black text-emerald-700 block">
-                      ₹{col.amount.toLocaleString()}
+                      {displayMoney(col.amount.toLocaleString())}
                     </span>
                     <span className="text-[10px] text-slate-400">
                       {new Date(col.created_at).toLocaleDateString()}
@@ -739,9 +745,9 @@ export default function Approvals() {
 
                 <div className="pt-1">
                   <button
-                    onClick={() => {
-                      const reason = prompt(
-                        `Enter mandatory reversal reason for voucher of ₹${col.amount}:`,
+                    onClick={async () => {
+                      const reason = await requestReason(
+                        `Enter mandatory reversal reason for voucher of ${displayMoney(col.amount)}:`,
                       );
                       if (reason && reason.trim()) {
                         reverseCollection.mutate({
@@ -790,16 +796,16 @@ export default function Approvals() {
                       {col.loans?.loan_id}
                     </td>
                     <td className="px-5 py-3 font-bold text-emerald-700">
-                      ₹{col.amount.toLocaleString()}
+                      {displayMoney(col.amount.toLocaleString())}
                     </td>
                     <td className="px-5 py-3 text-slate-500 text-xs">
                       {new Date(col.created_at).toLocaleDateString()}
                     </td>
                     <td className="px-5 py-3 text-right">
                       <button
-                        onClick={() => {
-                          const reason = prompt(
-                            `Enter mandatory reversal reason for voucher of ₹${col.amount}:`,
+                        onClick={async () => {
+                          const reason = await requestReason(
+                            `Enter mandatory reversal reason for voucher of ${displayMoney(col.amount)}:`,
                           );
                           if (reason && reason.trim()) {
                             reverseCollection.mutate({
@@ -948,7 +954,7 @@ export default function Approvals() {
                   Principal
                 </span>
                 <p className="text-base font-black text-slate-800">
-                  ₹{selectedDisbursement.principal_amount.toLocaleString()}
+                  {displayMoney(selectedDisbursement.principal_amount.toLocaleString())}
                 </p>
               </div>
               <div>
@@ -972,7 +978,7 @@ export default function Approvals() {
                   Installment
                 </span>
                 <p className="text-base font-black text-indigo-700">
-                  ₹{selectedDisbursement.emi_amount}
+                  {displayMoney(selectedDisbursement.emi_amount)}
                 </p>
               </div>
             </div>
@@ -1006,7 +1012,7 @@ export default function Approvals() {
               <button
                 onClick={() => {
                   if (!firstEmiDate) {
-                    alert("Please select the First EMI Date before approving.");
+                    notify("Please select the First EMI Date before approving.");
                     return;
                   }
                   updateDisbursement.mutate({
@@ -1079,7 +1085,7 @@ export default function Approvals() {
               <div className="flex justify-between py-2 border-b border-slate-100">
                 <span className="text-slate-500">Amount Collected:</span>
                 <span className="font-black text-base text-slate-900">
-                  ₹{selectedCollection.amount.toLocaleString()}
+                  {displayMoney(selectedCollection.amount.toLocaleString())}
                 </span>
               </div>
               <div className="flex justify-between py-2 border-b border-slate-100">
@@ -1088,10 +1094,8 @@ export default function Approvals() {
                   {selectedCollection.payment_mode}
                   {selectedCollection.payment_mode === "Split" && (
                     <small className="block">
-                      Cash ₹
-                      {selectedCollection.cash_amount?.toLocaleString("en-IN")}{" "}
-                      · UPI ₹
-                      {selectedCollection.upi_amount?.toLocaleString("en-IN")}
+                      Cash {displayMoney(selectedCollection.cash_amount?.toLocaleString("en-IN"))}{" "}
+                      · UPI {displayMoney(selectedCollection.upi_amount?.toLocaleString("en-IN"))}
                     </small>
                   )}
                 </span>
@@ -1197,9 +1201,9 @@ export default function Approvals() {
                 Cancel
               </button>
               <button
-                onClick={() => {
+                disabled={updateCollection.isPending||updateDisbursement.isPending} aria-busy={updateCollection.isPending||updateDisbursement.isPending} onClick={() => {
                   if (!rejectionReason.trim()) {
-                    alert("Rejection reason is mandatory.");
+                    notify("Rejection reason is mandatory.");
                     return;
                   }
                   if (selectedDisbursement) {

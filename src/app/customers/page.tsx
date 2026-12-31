@@ -1,12 +1,14 @@
 "use client";
 
+import { confirmAction, notify, clearChanges, useWrite } from "@/components/ui/Feedback";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { Register } from "@/components/ui/Register";
-import { PersonName } from "@/components/ui/Portrait";
+import { PersonName, rememberPortrait } from "@/components/ui/Portrait";
+import {useFilter} from "@/components/ui/Experience"
 import { useState, useMemo } from 'react'
 import { UserPlus, Phone, Search, ChevronRight, User, X, Plus, Edit2, Trash2, Eye } from 'lucide-react'
 import Link from 'next/link';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Select from 'react-select'
 import { customSelectStyles } from '@/components/ui/SelectStyles'
 import { supabase } from '@/lib/supabase'
@@ -40,7 +42,7 @@ export default function Customers() {
   const profile = useAppStore(state => state.profile)
   const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterStatus, setFilterStatus] = useState<string>('ALL')
+  const [filterStatus, setFilterStatus] = useFilter("customers")
   const [editingCustomer, setEditingCustomer] = useState<any>(null)
   const [editFormData, setEditFormData] = useState({
     full_name: '',
@@ -73,7 +75,7 @@ export default function Customers() {
   })
 
   // Update Customer Mutation
-  const updateCustomerMutation = useMutation({
+  const updateCustomerMutation = useWrite({
     mutationFn: async (updated: any) => {
       const { error } = await supabase
         .from('customers')
@@ -89,14 +91,15 @@ export default function Customers() {
       if (error) throw error
     },
     onSuccess: () => {
+      clearChanges();notify("Customer updated",false);
       queryClient.invalidateQueries({ queryKey: ['customers'] })
       setEditingCustomer(null)
     },
-    onError: (err: any) => alert(`Failed to update customer: ${err.message}`)
+    onError: (err: any) => notify(`Failed to update customer: ${err.message}`)
   })
 
   // Delete Customer Mutation
-  const deleteCustomerMutation = useMutation({
+  const deleteCustomerMutation = useWrite({
     mutationFn: async (customerId: string) => {
       const { error } = await supabase
         .from('customers')
@@ -105,15 +108,16 @@ export default function Customers() {
       if (error) throw error
     },
     onSuccess: () => {
+      clearChanges();notify("Customer deleted",false);
       queryClient.invalidateQueries({ queryKey: ['customers'] })
     },
     onError: (err: any) => {
-      alert(`Cannot delete customer: ${err.message || 'This customer might have active loans or collection records.'}`)
+      notify(`Cannot delete customer: ${err.message || 'This customer might have active loans or collection records.'}`)
     }
   })
 
-  const handleDeleteCustomer = (customer: any) => {
-    if (confirm(`Are you sure you want to delete customer "${customer.full_name}" (${customer.client_id})?`)) {
+  const handleDeleteCustomer = async (customer: any) => {
+    if (await confirmAction(`Are you sure you want to delete customer "${customer.full_name}" (${customer.client_id})?`)) {
       deleteCustomerMutation.mutate(customer.id)
     }
   }
@@ -191,7 +195,7 @@ export default function Customers() {
                   {/* Top row: Title + ID */}
                   <div className="flex items-start justify-between">
                     <div className="min-w-0 pr-3">
-                      <Link href={`/customers/${customer.id}`} className="block">
+                      <Link onClick={e=>rememberPortrait(e.currentTarget,customer.id)} href={`/customers/${customer.id}`} className="block">
                         <h3 className="text-base font-bold text-slate-900 leading-tight truncate">
                           <PersonName person={customer} />
                         </h3>
@@ -242,7 +246,7 @@ export default function Customers() {
                         <Trash2 size={17} className="stroke-[1.75]" />
                       </button>
                       <Link
-                        href={`/customers/${customer.id}`}
+                        onClick={e=>rememberPortrait(e.currentTarget,customer.id)} href={`/customers/${customer.id}`}
                         className="text-slate-600 hover:text-slate-900 active:scale-90 transition-transform p-1"
                         title="View Profile"
                       >
@@ -279,7 +283,7 @@ export default function Customers() {
                       </td>
                       <td className="px-6 py-4 text-right space-x-1">
                         <Link
-                          href={`/customers/${customer.id}`}
+                          onClick={e=>rememberPortrait(e.currentTarget,customer.id)} href={`/customers/${customer.id}`}
                           className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors inline-flex items-center justify-center"
                           title="View Profile"
                         >

@@ -1,27 +1,101 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 
 type Person = { full_name?: string | null; photo_url?: string | null };
 
-export function Portrait({ person, size = 34 }: {
+let origin: { box: DOMRect; at: number; id: string } | null = null;
+export function rememberPortrait(link: HTMLAnchorElement, id: string) {
+  const portrait =
+    link.querySelector(".ram-portrait") ||
+    link.closest("tr")?.querySelector(".ram-portrait");
+  if (portrait)
+    origin = {
+      box: portrait.getBoundingClientRect(),
+      at: performance.now(),
+      id,
+    };
+}
+export function Portrait({
+  person,
+  size = 34,
+}: {
   person?: Person | null;
   size?: number;
 }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node || size !== 88 || !origin) return;
+    const { box, at, id } = origin;
+    origin = null;
+    if (
+      performance.now() - at > 1800 ||
+      id !== (person as Person & { id?: string })?.id ||
+      document.documentElement.dataset.reduce === "yes" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const end = node.getBoundingClientRect();
+    if (!end.width || !box.width) return;
+    node.animate(
+      [
+        {
+          transformOrigin: "top left",
+          transform:
+            "translate(" +
+            (box.left - end.left) +
+            "px," +
+            (box.top - end.top) +
+            "px) scale(" +
+            box.width / end.width +
+            ")",
+        },
+        { transformOrigin: "top left", transform: "none" },
+      ],
+      { duration: 370, easing: "cubic-bezier(.2,.8,.25,1)" },
+    );
+  }, [size, person]);
   const [loaded, setLoaded] = useState("");
   const [failed, setFailed] = useState("");
   const url = person?.photo_url?.trim() || "";
-  const initials = person?.full_name?.trim().split(/\s+/).slice(0, 2)
-    .map(word => Array.from(word)[0]).join("").toUpperCase() || "?";
-  const safe = /^(https:\/\/|\/(?!\/)|data:image\/(jpeg|png|webp);base64,)/i.test(url);
+  const initials =
+    person?.full_name
+      ?.trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => Array.from(word)[0])
+      .join("")
+      .toUpperCase() || "?";
+  const safe =
+    /^(https:\/\/|\/(?!\/)|data:image\/(jpeg|png|webp);base64,)/i.test(url);
   return (
-    <span aria-hidden="true" className={safe && failed !== url && loaded !== url ? "ram-portrait sk-line" : "ram-portrait"}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.35) }}>
+    <span
+      ref={ref}
+      aria-hidden="true"
+      className={
+        safe && failed !== url && loaded !== url
+          ? "ram-portrait sk-line"
+          : "ram-portrait"
+      }
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.35) }}
+    >
       {safe && failed !== url ? (
-        <img key={url} src={url} alt="" width={size} height={size}
-          loading="lazy" decoding="async" referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(url)} onError={() => setFailed(url)} />
-      ) : initials}
+        <img
+          key={url}
+          src={url}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(url)}
+          onError={() => setFailed(url)}
+        />
+      ) : (
+        initials
+      )}
     </span>
   );
 }

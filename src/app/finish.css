@@ -1,0 +1,352 @@
+.feedback22 {
+  position: fixed;
+  z-index: 100010;
+  bottom: calc(23px + env(safe-area-inset-bottom));
+  right: 24px;
+  display: grid;
+  gap: 10px;
+  max-width: min(420px, 94vw);
+}
+.feedback22 > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: var(--surface, #fff);
+  color: var(--foreground, #17201e);
+  border: 1px solid var(--edge, #e7ecea);
+  padding: 15px 18px;
+  border-radius: 20px;
+  box-shadow: 0 14px 55px #081c2633;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  animation: up22 0.24s ease-out;
+}
+.feedback22 svg {
+  width: 21px;
+  flex: none;
+  color: var(--tone21);
+}
+.feedback22 [role="alert"] > svg,
+.decide22 form > svg {
+  color: #d56d43;
+}
+.feedback22 button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  margin-left: auto;
+  cursor: pointer;
+  padding: 6px;
+}
+dialog.decide22::backdrop {
+  background: #09182473;
+  backdrop-filter: blur(8px);
+}
+dialog.decide22[open] {
+  animation: up22 0.21s ease-out;
+}
+dialog.decide22 h2 {
+  margin-top: 14px;
+}
+dialog.decide22 footer button[data-danger="true"] {
+  background: #b42d3e;
+  color: white;
+}
+dialog.decide22 button {
+  cursor: pointer;
+}
+dialog.decide22 button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+dialog.decide22 textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--edge, #d8dfdc);
+  border-radius: 14px;
+  resize: vertical;
+}
+.tip22 {
+  position: fixed;
+  z-index: 100020;
+  background: var(--foreground, #15241f);
+  color: var(--surface, #fff);
+  max-width: 240px;
+  padding: 7px 12px;
+  pointer-events: none;
+  border-radius: 11px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 550;
+  box-shadow: 0 4px 14px #020d1826;
+  animation: up22 0.14s ease-out;
+}
+.empty22,
+.premium .record-list > div.flex.flex-col.items-center.justify-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 38px 18px;
+  text-align: center;
+  color: var(--secondary, #617168);
+  font-size: 13px;
+}
+.empty22 strong,
+.premium
+  .record-list
+  > div.flex.flex-col.items-center.justify-center
+  p:first-of-type {
+  font-size: 16px;
+  color: var(--foreground, #18221d);
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+.empty22 > svg,
+.premium .record-list > div.flex.flex-col.items-center.justify-center > svg {
+  padding: 14px;
+  width: 56px;
+  height: 56px;
+  color: var(--tone21);
+  background: var(--soft21);
+  border-radius: 20px;
+  margin-bottom: 6px;
+}
+.premium .modal-overlay {
+  background: #06131866;
+  backdrop-filter: blur(8px);
+}
+.premium .modal-overlay > div {
+  animation: up22 0.22s ease-out;
+  box-shadow: 0 25px 85px #0a18252e;
+  border-radius: 24px;
+  background: var(--surface, white);
+}
+.premium .modal-overlay > div:not([role="dialog"]) {
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+.premium .modal-overlay:not(.ram-inspect) > div button:not([role="option"]) {
+  border-radius: 18px;
+}
+.premium .modal-overlay :is(input, textarea, select) {
+  border-radius: 12px;
+}
+.premium :is(a, button, summary) svg {
+  transition:
+    transform 0.21s ease,
+    rotate 0.2s ease;
+}
+.premium :is(a, button):hover > .lucide-plus {
+  rotate: 90deg;
+}
+.premium
+  :is(a, button):hover
+  > :is(.lucide-arrow-up-right, .lucide-arrow-right, .lucide-chevron-right) {
+  transform: translateX(2px);
+}
+.premium :is(a, button):hover > .lucide-pencil {
+  rotate: -14deg;
+}
+.premium details[open] summary .lucide-chevron-down {
+  rotate: 180deg;
+}
+.premium
+  :is(.record-tabs, .report-nav, .approval-tabs, .tabs, .timeTabs)
+  button[aria-pressed="true"] {
+  animation: select22 0.2s ease;
+}
+.premium .jump a:focus-visible {
+  background: var(--soft21);
+  color: var(--tone21);
+  outline-offset: -3px;
+}
+.premium .dates22 {
+  display: flex;
+  gap: 8px;
+}
+.ram .datepick .dates22 button {
+  background: var(--field, #f3f5f4);
+  color: var(--foreground, #1a2d23);
+  font-size: 13px;
+  min-height: 40px;
+}
+.ram .datepick .dates22 button[aria-pressed="true"] {
+  background: var(--soft21);
+  color: var(--tone21);
+}
+.premium .datepick > div {
+  min-width: min(290px, 85vw);
+  z-index: 45;
+}
+.premium .ram-entry form > section:not([hidden]),
+.premium .stage,
+.premium .paymentPanel22,
+.premium .ram-entry [role="alert"],
+.premium [id$="-listbox"],
+.premium .modal-overlay [role="alert"] {
+  animation: up22 0.25s ease-out;
+}
+.tick22 circle,
+.tick22 path {
+  stroke-dasharray: 1;
+  animation: trace22 0.44s ease-out both;
+}
+.tick22 path {
+  animation-delay: 0.28s;
+  animation-duration: 0.27s;
+}
+@keyframes up22 {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes select22 {
+  from {
+    scale: 0.93;
+  }
+}
+@keyframes trace22 {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+:root[data-keyboard] .premium .phoneDock {
+  display: none;
+}
+@media (max-width: 760px) {
+  .premium {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .premium .phoneDock {
+    padding-inline: max(8px, env(safe-area-inset-left))
+      max(8px, env(safe-area-inset-right));
+  }
+  .premium input[type="date"] {
+    min-height: 46px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .premium .modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .premium .modal-overlay > div,
+  .premium dialog:is(.voucher, .account-panel, .focus-view),
+  dialog.decide22 {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    max-height: calc(94dvh - env(safe-area-inset-top));
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition: translate 0.18s;
+  }
+  .premium .modal-overlay > div:before,
+  .premium dialog:is(.voucher, .account-panel, .focus-view):before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 10px auto;
+    background: #9aa39e66;
+    border-radius: 8px;
+  }
+  .premium .ram-entry > div {
+    transition: translate 0.18s;
+  }
+  .premium .ram-entry form > div.sticky,
+  .premium .wizard form > footer {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .feedback22 {
+    bottom: calc(85px + env(safe-area-inset-bottom));
+    inset-inline: 12px;
+  }
+  .feedback22 > div {
+    font-size: 13px;
+    padding: 11px 14px;
+  }
+  .premium .modal-overlay > div,
+  .premium dialog[open]:not(.focus-view) {
+    animation: sheet22 0.27s cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  .premium dialog[open]::before,
+  .premium .ram-entry > div > div:first-child,
+  .premium .modal-overlay > div::before {
+    touch-action: none;
+  }
+}
+@keyframes sheet22 {
+  from {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feedback22 > div,
+  .premium .modal-overlay > div,
+  .premium dialog[open],
+  .tick22 * {
+    animation: none !important;
+  }
+}
+.draftLabel22 {
+  display: inline-block;
+  font-size: 12px;
+  letter-spacing: 0;
+  background: var(--soft21);
+  color: var(--tone21);
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 30px;
+  margin-top: 8px;
+}
+.premium .pay-review > div {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--edge, #edf1ef);
+}
+.premium .pay-review > strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+.premium .pay-review footer > button {
+  min-height: 44px;
+}
+.premium :is(.record-list, .ram-entry, .modal-overlay) button:disabled {
+  cursor: not-allowed;
+}
+.premium .record-list td button:has(.lucide-trash-2):hover {
+  color: #bf394d;
+}
+.premium .ram-entry .touch-scroll {
+  overscroll-behavior: contain;
+}
+.premium .jump a {
+  transition: background-color 0.18s ease;
+}
+.premium .datepick input[type="date"] {
+  color-scheme: inherit;
+}
+.premium .datepick label > select {
+  width: 100%;
+  max-width: none;
+}
+.premium .pay-review > p,
+.premium .pay-review > div {
+  overflow-wrap: anywhere;
+}

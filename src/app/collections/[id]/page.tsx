@@ -1,23 +1,26 @@
 "use client";
 
+import { notify, clearChanges, useWrite } from "@/components/ui/Feedback";
+import { useMoneyDisplay } from "@/store/amountPrivacy";
 import { ContentLoader } from '@/components/ui/ContentLoader'
 import { PersonName } from "@/components/ui/Portrait";
 import { useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { Printer, CheckCircle, ShieldCheck, MessageSquare, AlertCircle, QrCode, Send } from 'lucide-react'
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs'
 import { formatPostCollectionMessage, getWhatsAppClickToChatUrl } from '@/lib/whatsapp'
 
 export default function CollectionVoucher() {
+  const { displayMoney } = useMoneyDisplay();
   const { id } = useParams()
   const router = useRouter()
   const queryClient = useQueryClient()
   const [thermalMode, setThermalMode] = useState(false)
 
-  const moveToManager = useMutation({
+  const moveToManager = useWrite({
     mutationFn: async () => {
       const { error } = await supabase
         .from('collections')
@@ -26,12 +29,13 @@ export default function CollectionVoucher() {
       if (error) throw error
     },
     onSuccess: () => {
+      clearChanges();
       queryClient.invalidateQueries({ queryKey: ['voucher', id] })
       queryClient.invalidateQueries({ queryKey: ['collections'] })
       queryClient.invalidateQueries({ queryKey: ['pending-collections'] })
-      alert('Collection moved to Manager for approval!')
+      notify('Collection moved to Manager for approval!')
     },
-    onError: (err: any) => alert(err.message || 'Failed to move to Manager')
+    onError: (err: any) => notify(err.message || 'Failed to move to Manager')
   })
 
   const { data: voucher, isLoading } = useQuery({
@@ -168,14 +172,14 @@ export default function CollectionVoucher() {
         <div className="receipt-value bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5 flex justify-between items-center">
           <div>
             <span className="text-xs text-slate-500 font-semibold block uppercase">Amount Received</span>
-            <span className="text-2xl font-black text-slate-900">₹{voucher.amount.toLocaleString()}</span>
+            <span className="text-2xl font-black text-slate-900">{displayMoney(voucher.amount.toLocaleString())}</span>
           </div>
           <div className="text-right">
             <span className="text-xs text-slate-500 font-semibold block uppercase">Payment Mode</span>
             <span className="text-sm font-bold text-slate-800">{voucher.payment_mode}</span>
             {voucher.payment_mode === 'Split' && (
               <p className="text-[11px] font-mono text-purple-700 font-semibold mt-0.5">
-                Cash: ₹{(voucher.cash_amount || 0).toLocaleString()} + UPI: ₹{(voucher.upi_amount || 0).toLocaleString()}
+                Cash: {displayMoney((voucher.cash_amount || 0).toLocaleString())} + UPI: {displayMoney((voucher.upi_amount || 0).toLocaleString())}
               </p>
             )}
             {voucher.utr_number && <p className="text-[10px] text-slate-500 font-mono mt-0.5">Ref: {voucher.utr_number}</p>}
@@ -202,7 +206,7 @@ export default function CollectionVoucher() {
           </div>
           <div className="flex justify-between">
             <span className="text-slate-500">Remaining Balance:</span>
-            <span className="font-bold text-slate-900">₹{remainingBalance.toLocaleString()}</span>
+            <span className="font-bold text-slate-900">{displayMoney(remainingBalance.toLocaleString())}</span>
           </div>
         </div>
 

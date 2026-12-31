@@ -1,5 +1,6 @@
 "use client";
 
+import { notify } from "@/components/ui/Feedback";
 import { SkeletonText } from '@/components/ui/ContentLoader'
 import { useState } from 'react'
 import {
@@ -32,19 +33,22 @@ export default function AdminBackupExport() {
   const { data: counts, isLoading } = useQuery({
     queryKey: ['admin-db-counts'],
     queryFn: async () => {
-      const [
-        { count: custCount },
-        { count: loanCount },
-        { count: colCount },
-        { count: centerCount },
-        { count: cashCount }
-      ] = await Promise.all([
+      const results=await Promise.all([
         supabase.from('customers').select('*', { count: 'exact', head: true }),
         supabase.from('loans').select('*', { count: 'exact', head: true }),
         supabase.from('collections').select('*', { count: 'exact', head: true }),
         supabase.from('centers').select('*', { count: 'exact', head: true }),
         supabase.from('branch_cash_daily').select('*', { count: 'exact', head: true })
       ])
+      const failed=results.find(result=>result.error)
+      if(failed)throw failed.error
+      const [
+        { count: custCount },
+        { count: loanCount },
+        { count: colCount },
+        { count: centerCount },
+        { count: cashCount }
+      ]=results
 
       return {
         customers: custCount || 0,
@@ -79,7 +83,7 @@ export default function AdminBackupExport() {
 
       setLastExportStatus(`Successfully exported ${result.customersCount} customers, ${result.loansCount} loans, and ${result.collectionsCount} collections into Master Excel Workbook!`)
     } catch (err: any) {
-      alert(`Master Export Error: ${err.message}`)
+      notify(`Master Export Error: ${err.message}`)
     } finally {
       setIsExportingMaster(false)
     }
@@ -166,7 +170,7 @@ export default function AdminBackupExport() {
         exportToCSV(rows, 'RAM_Finance_CashDesk_Export')
       }
     } catch (e: any) {
-      alert(`Export Error: ${e.message}`)
+      notify(`Export Error: ${e.message}`)
     }
   }
 
