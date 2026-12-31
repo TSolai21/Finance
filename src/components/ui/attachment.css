@@ -1,0 +1,60 @@
+.ram-upload {
+  --ink:var(--mint,var(--tone21));
+  --wash:var(--tint,var(--soft21));
+  --base:var(--surface,#fff);
+  --quiet:var(--secondary,#5c6c65);
+  --rule:var(--edge,#dfe8e3);
+  min-width:0;color:var(--foreground,#192e25);font-size:14px;
+}
+.ram-upload input[hidden]{display:none!important}
+.ram-upload :is(button,a){cursor:pointer;transition:background-color .16s,color .16s}
+.ram-upload :is(button,a,input):focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px}
+.ru-heading,.ru-info,.ru-actions,.ru-actions :is(button,a),.ru-ready,.ru-expand,.ru-view a{
+  display:flex;align-items:center;gap:7px;
+}
+.ru-heading,.ru-info{justify-content:space-between}
+.ru-heading{margin-bottom:9px;min-height:22px}
+.ru-heading strong{font-weight:600;line-height:1.4}
+.ru-heading>span,.ram-upload small{font-size:12px;color:var(--quiet);font-weight:450}
+.ru-heading .ru-ready{color:var(--ink);gap:3px;font-weight:600}
+.ru-empty,.ru-selected,.ru-link{border-radius:18px;overflow:hidden;border:1px solid var(--rule);background:var(--base)}
+.ru-empty{padding:7px 7px 0}
+.ram-upload .ru-drop,.ru-preview{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:100%;min-height:152px;gap:4px;padding:14px 8px;text-align:center;
+  border:1.5px dashed color-mix(in srgb,var(--ink) 37%,var(--base));border-radius:12px;
+  background:color-mix(in srgb,var(--wash) 37%,var(--base));color:var(--ink)
+}
+.ram-upload .ru-drop:hover,.ram-upload[data-drag=true]>:is(.ru-empty,.ru-selected,.ru-link){background:var(--wash);border-color:var(--ink)}
+.ru-drop strong{font-weight:640}
+.ru-drop strong span{color:var(--quiet);font-weight:430}
+.ru-art{position:relative;display:grid;place-items:center;background:var(--base);width:46px;height:46px;margin-bottom:8px;border:1px solid var(--rule);border-radius:13px;box-shadow:0 3px 7px #092f2010, -5px -4px 0 var(--wash)}
+.ru-art>svg{width:24px;height:24px;stroke-width:1.7}
+.ru-art i{display:grid;place-items:center;position:absolute;right:-7px;bottom:-4px;width:22px;height:22px;border:2px solid var(--base);border-radius:50%;background:var(--brand21);color:white}
+.ru-art i svg{width:12px;height:12px;stroke-width:2.5}
+.ru-actions{gap:0;justify-content:center;min-height:48px}
+.ru-actions :is(button,a){flex:1;justify-content:center;min-height:40px;font-size:13px;font-weight:560;color:var(--ink);border-radius:10px}
+.ru-actions :is(button,a):hover,.ru-view button:hover{background:var(--wash)}
+.ru-actions:has(>:nth-child(2))::before{content:"";order:1;width:1px;height:16px;background:var(--rule)}
+.ru-actions>:nth-child(2){order:2}
+.ru-actions svg{width:16px;height:16px}
+.ru-actions .ru-remove,.ram-upload p[role=alert]{color:var(--peach,#b53c3c)}
+.ram-upload p[role=alert]{margin-top:6px;font-size:13px}
+.ru-link{padding:14px 12px 0}
+.ru-link input{width:100%;padding:10px;border:1px solid var(--rule);border-radius:12px}
+.ru-preview{position:relative;border:0;border-radius:0;padding:0;height:126px;min-height:0;background:var(--field,#edf2ef)}
+.ru-preview img{width:100%;height:100%;object-fit:contain}
+.ru-expand{position:absolute;right:9px;bottom:9px;padding:6px 11px;background:#11281fe6;color:white;font-weight:540;font-size:12px;border-radius:18px}
+.ru-pdf{display:grid;justify-items:center;gap:3px;color:var(--peach,#ba463a);font-weight:700;font-size:12px}
+.ru-info{padding:9px 14px;border-bottom:1px solid var(--rule);font-weight:550;font-size:13px}
+.ru-info span,.ru-view strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ru-info small{flex-shrink:0}
+.ram-upload dialog{margin:auto;width:min(92vw,840px);max-width:none;max-height:94dvh;border-radius:20px;background:var(--base);color:inherit;padding:0;border:0}
+.ram-upload dialog::backdrop{background:#06150fc4;backdrop-filter:blur(5px)}
+.ru-view .ru-heading{padding:8px 12px 8px 18px;margin:0}
+.ru-view button{display:grid;place-items:center;min-width:42px;height:42px;border-radius:50%}
+.ru-view img,.ru-view object{display:block;width:100%;max-height:76dvh;object-fit:contain;background:var(--field,#f0f3f1)}
+.ru-view object{height:64dvh}
+.ru-view a{justify-content:center;padding:14px;color:var(--ink)}
+body:has(.ram-upload dialog[open]){overflow:hidden}
+@media(pointer:coarse),(max-width:680px){.ru-drop strong span{display:none}.ram-upload .ru-drop{min-height:132px}.ru-actions :is(button,a){min-height:44px}}
