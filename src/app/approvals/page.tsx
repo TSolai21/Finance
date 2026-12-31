@@ -1,4 +1,5 @@
 "use client";
+import { AttachmentLink } from '@/components/ui/Attachment'
 
 import { requestReason, notify, clearChanges, useWrite } from "@/components/ui/Feedback";
 import { useMoneyDisplay } from "@/store/amountPrivacy";
@@ -893,7 +894,7 @@ export default function Approvals() {
               )}
 
               {/* Field Evidence Photo & Document Links */}
-              {(selectedDisbursement.customers?.photo_url ||
+              {(selectedDisbursement.client_photo_url || selectedDisbursement.customers?.photo_url ||
                 selectedDisbursement.disbursement_photo_url ||
                 selectedDisbursement.co_applicant_photo_url ||
                 selectedDisbursement.property_photo_url) && (
@@ -902,46 +903,11 @@ export default function Approvals() {
                     Attached Photo & Proof Links
                   </span>
                   <div className="flex flex-wrap gap-2 text-[11px]">
-                    {selectedDisbursement.customers?.photo_url && (
-                      <a
-                        href={selectedDisbursement.customers.photo_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-md hover:bg-indigo-100 font-medium"
-                      >
-                        📸 Customer Photo Link ↗
-                      </a>
-                    )}
-                    {selectedDisbursement.disbursement_photo_url && (
-                      <a
-                        href={selectedDisbursement.disbursement_photo_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md hover:bg-emerald-100 font-medium"
-                      >
-                        🤝 Disbursement Proof Link ↗
-                      </a>
-                    )}
-                    {selectedDisbursement.co_applicant_photo_url && (
-                      <a
-                        href={selectedDisbursement.co_applicant_photo_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center text-purple-700 bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-md hover:bg-purple-100 font-medium"
-                      >
-                        👤 Co-Applicant Photo Link ↗
-                      </a>
-                    )}
-                    {selectedDisbursement.property_photo_url && (
-                      <a
-                        href={selectedDisbursement.property_photo_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md hover:bg-amber-100 font-medium"
-                      >
-                        🏠 Property Photo Link ↗
-                      </a>
-                    )}
+                    <AttachmentLink value={selectedDisbursement.customers?.photo_url} label="Customer photo" />
+                    <AttachmentLink value={selectedDisbursement.client_photo_url} label="Client photo" />
+                    <AttachmentLink value={selectedDisbursement.co_applicant_photo_url} label="Co-applicant photo" />
+                    <AttachmentLink value={selectedDisbursement.property_photo_url} label="Property proof" />
+                    <AttachmentLink value={selectedDisbursement.disbursement_photo_url} label="Disbursement proof" />
                   </div>
                 </div>
               )}

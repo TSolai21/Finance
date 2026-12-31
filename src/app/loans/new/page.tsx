@@ -1,4 +1,6 @@
 "use client";
+import { AttachmentField } from '@/components/ui/Attachment'
+import { type Attachment, withAttachments } from '@/lib/attachments'
 
 import { notify, clearChanges, useWrite } from "@/components/ui/Feedback";
 import { useMoneyDisplay } from "@/store/amountPrivacy";
@@ -81,13 +83,13 @@ export default function LoanForm() {
   const [firstDate, setFirstDate] = useState('')
   const [collectionDay, setCollectionDay] = useState('Monday')
 
-  // Field Evidence & Location (URL / Links only - file uploads disabled)
+  // Field Evidence & Location
   const [gpsLocation, setGpsLocation] = useState('')
   const [gpsLoading, setGpsLoading] = useState(false)
-  const [clientPhotoUrl, setClientPhotoUrl] = useState('')
-  const [disbursementPhotoUrl, setDisbursementPhotoUrl] = useState('')
-  const [coApplicantPhotoUrl, setCoApplicantPhotoUrl] = useState('')
-  const [propertyPhotoUrl, setPropertyPhotoUrl] = useState('')
+  const [clientPhotoUrl, setClientPhotoUrl] = useState<Attachment>('')
+  const [disbursementPhotoUrl, setDisbursementPhotoUrl] = useState<Attachment>('')
+  const [coApplicantPhotoUrl, setCoApplicantPhotoUrl] = useState<Attachment>('')
+  const [propertyPhotoUrl, setPropertyPhotoUrl] = useState<Attachment>('')
 
   // Fetch customers for the dropdown
   const { data: customers, isLoading: loadingCustomers } = useQuery({
@@ -281,35 +283,39 @@ export default function LoanForm() {
         await supabase.from('customers').update({ center_id: mfCenterId }).eq('id', customerId)
       }
 
-      const { data, error } = await supabase
-        .from('loans')
-        .insert({
-          loan_id: cycleInfo.nextLoanId,
-          customer_id: customerId,
-          product_id: productId,
-          center_id: productType === 'Micro Finance' ? (mfCenterId || null) : null,
-          cycle_number: cycleInfo.cycleNumber,
-          principal_amount: principalAmount,
-          tenure_weeks: tenureWeeks,
-          emi_amount: emiAmount,
-          annual_interest_rate: productType === 'LAP' ? (parseFloat(lapAnnualInterest) || 24.0) : null,
-          interest_type: productType === 'LAP' ? 'Diminishing' : productType === 'Monthly Interest' ? 'Monthly' : 'Flat',
-          first_emi_date: (productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet') ? null : (firstDate || null),
-          processing_fee: processingFee,
-          collection_day: productType === 'Micro Finance' ? collectionDay : null,
-          gps_location: gpsLocation || null,
-          co_applicant_uid: coApplicantUid.trim() || null,
-          client_photo_url: productType === 'Micro Finance' ? (clientPhotoUrl.trim() || null) : null,
-          co_applicant_photo_url: (productType === 'LAP' || productType === 'Micro Finance') ? (coApplicantPhotoUrl.trim() || null) : null,
-          property_photo_url: productType === 'LAP' ? (propertyPhotoUrl.trim() || null) : null,
-          disbursement_photo_url: disbursementPhotoUrl.trim() || null,
-          status: 'Pending Approval' // Maker-Checker gate
-        })
-        .select()
-        .single()
+      return withAttachments({
+        client_photo_url: productType === 'Micro Finance' ? clientPhotoUrl : '',
+        co_applicant_photo_url: productType === 'LAP' || productType === 'Micro Finance' ? coApplicantPhotoUrl : '',
+        property_photo_url: productType === 'LAP' ? propertyPhotoUrl : '',
+        disbursement_photo_url: disbursementPhotoUrl,
+      }, async refs => {
+        const { data, error } = await supabase
+          .from('loans')
+          .insert({
+            loan_id: cycleInfo.nextLoanId,
+            customer_id: customerId,
+            product_id: productId,
+            center_id: productType === 'Micro Finance' ? (mfCenterId || null) : null,
+            cycle_number: cycleInfo.cycleNumber,
+            principal_amount: principalAmount,
+            tenure_weeks: tenureWeeks,
+            emi_amount: emiAmount,
+            annual_interest_rate: productType === 'LAP' ? (parseFloat(lapAnnualInterest) || 24.0) : null,
+            interest_type: productType === 'LAP' ? 'Diminishing' : productType === 'Monthly Interest' ? 'Monthly' : 'Flat',
+            first_emi_date: (productType === 'Monthly Interest' && monthlyRepaymentMode === 'Bullet') ? null : (firstDate || null),
+            processing_fee: processingFee,
+            collection_day: productType === 'Micro Finance' ? collectionDay : null,
+            gps_location: gpsLocation || null,
+            co_applicant_uid: coApplicantUid.trim() || null,
+            ...refs,
+            status: 'Pending Approval' // Maker-Checker gate
+          })
+          .select()
+          .single()
 
-      if (error) throw error
-      return data
+        if (error) throw error
+        return data
+      })
     },
     onSuccess: () => {
       clearChanges();notify("Loan submitted",false);
@@ -444,7 +450,7 @@ export default function LoanForm() {
                   </option>)}
                 </select>
               </label>
-              {/* Micro Finance Center Selection & 2 Photo Links (Client + Co-Applicant) */}
+              {/* Micro Finance Center Selection & photos (Client + Co-Applicant) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -467,31 +473,8 @@ export default function LoanForm() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    MF Client Photo Link / URL
-                  </label>
-                  <input
-                    type="url"
-                    value={clientPhotoUrl}
-                    onChange={e => setClientPhotoUrl(e.target.value)}
-                    placeholder="https://... (Client photo link)"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-600 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    MF Co-Applicant Photo Link / URL
-                  </label>
-                  <input
-                    type="url"
-                    value={coApplicantPhotoUrl}
-                    onChange={e => setCoApplicantPhotoUrl(e.target.value)}
-                    placeholder="https://... (Co-applicant photo link)"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-600 font-mono"
-                  />
-                </div>
+                <AttachmentField label="MF client photo" value={clientPhotoUrl} onChange={setClientPhotoUrl} />
+                <AttachmentField label="MF co-applicant photo" value={coApplicantPhotoUrl} onChange={setCoApplicantPhotoUrl} />
               </div>
             </div>
           )}
@@ -565,36 +548,8 @@ export default function LoanForm() {
                 ⚠️ <strong>LAP Business Rules (Diminishing Interest):</strong> Yearly interest rate entry calculated on diminishing reducing balance. Monthly collection only. Interest starts from disbursement date. Delay beyond 3 days incurs 2% interest on delayed days. Foreclosure charge: 2%. Processing fee: 2.5%.
               </div>
 
-              {/* LAP Evidence: Co-Applicant & Property Photo Links (Uploads Disabled) */}
-              <div className="sm:col-span-2 md:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Co-Applicant Photo Link / URL</label>
-                <input
-                  type="url"
-                  value={coApplicantPhotoUrl}
-                  onChange={e => setCoApplicantPhotoUrl(e.target.value)}
-                  placeholder="https://... (Google Drive or cloud photo link)"
-                  className="w-full text-xs border border-slate-300 rounded-lg p-2 bg-white outline-none focus:border-indigo-600 font-mono"
-                />
-                <p className="text-[10px] text-slate-400 mt-1">Uploads disabled. Enter external photo URL or Drive link.</p>
-                {coApplicantPhotoUrl.trim() && (
-                  <p className="text-[10px] text-emerald-600 mt-0.5 truncate font-medium">✓ Linked: {coApplicantPhotoUrl}</p>
-                )}
-              </div>
-
-              <div className="sm:col-span-2 md:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Property Photo & Title Proof Link / URL</label>
-                <input
-                  type="url"
-                  value={propertyPhotoUrl}
-                  onChange={e => setPropertyPhotoUrl(e.target.value)}
-                  placeholder="https://... (Drive link for property photo/docs)"
-                  className="w-full text-xs border border-slate-300 rounded-lg p-2 bg-white outline-none focus:border-indigo-600 font-mono"
-                />
-                <p className="text-[10px] text-slate-400 mt-1">Uploads disabled. Enter external document URL or Drive link.</p>
-                {propertyPhotoUrl.trim() && (
-                  <p className="text-[10px] text-emerald-600 mt-0.5 truncate font-medium">✓ Linked: {propertyPhotoUrl}</p>
-                )}
-              </div>
+              <AttachmentField label="Co-applicant photo" value={coApplicantPhotoUrl} onChange={setCoApplicantPhotoUrl} />
+              <AttachmentField label="Property photo or title proof" value={propertyPhotoUrl} onChange={setPropertyPhotoUrl} documents />
             </div>
           )}
 
@@ -672,55 +627,15 @@ export default function LoanForm() {
           )}
         </section>{terms}</>},
       {name:"Evidence",validate:()=>gpsLoading?"Wait for the location request to finish.":undefined,
-       review:{"Disbursement photo":disbursementPhotoUrl?"Linked":"","Field location":gpsLocation,
-       ...(productType==="Micro Finance"?{"Customer photo":clientPhotoUrl?"Linked":""}:{}),
-       ...(productType!=="Monthly Interest"?{"Co-applicant photo":coApplicantPhotoUrl?"Linked":""}:{}),
-       ...(productType==="LAP"?{"Property photo":propertyPhotoUrl?"Linked":"","Co-applicant ID":coApplicantUid?"Ending in "+coApplicantUid.slice(-4):""}:{})},
+       review:{"Disbursement photo":disbursementPhotoUrl?"Attached":"","Field location":gpsLocation,
+       ...(productType==="Micro Finance"?{"Customer photo":clientPhotoUrl?"Attached":""}:{}),
+       ...(productType!=="Monthly Interest"?{"Co-applicant photo":coApplicantPhotoUrl?"Attached":""}:{}),
+       ...(productType==="LAP"?{"Property photo":propertyPhotoUrl?"Attached":"","Co-applicant ID":coApplicantUid?"Ending in "+coApplicantUid.slice(-4):""}:{})},
        body:(<section className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
           <h2 className="text-base font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">Photo and location</h2>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {/* Disbursement Photo Link */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Disbursement Photo Link / URL (Customer + Cash/Agent)
-              </label>
-              <div className="space-y-2">
-                <input
-                  type="url"
-                  value={disbursementPhotoUrl}
-                  onChange={e => setDisbursementPhotoUrl(e.target.value)}
-                  placeholder="https://... (Google Drive or cloud photo link)"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 font-mono"
-                />
-                <p className="text-[10px] text-slate-500">
-                  Use a link to the disbursement photo.
-                </p>
-                {disbursementPhotoUrl.trim() && (
-                  <div className="flex items-center space-x-2.5 p-2 bg-slate-50 border border-slate-200 rounded-lg">
-                    <img
-                      src={disbursementPhotoUrl}
-                      alt="Disbursement Proof"
-                      className="w-10 h-10 object-cover rounded border border-slate-300 shrink-0"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none'
-                      }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-semibold text-emerald-700 block">Disbursement Link Linked</span>
-                      <a
-                        href={disbursementPhotoUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[10px] text-indigo-600 hover:underline truncate block"
-                      >
-                        {disbursementPhotoUrl}
-                      </a>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+            <AttachmentField label="Disbursement photo (customer and cash or agent)" value={disbursementPhotoUrl} onChange={setDisbursementPhotoUrl} />
 
             {/* GPS Location Stamp */}
             <div>

@@ -1,4 +1,5 @@
 "use client";
+import { AttachmentLink } from '@/components/ui/Attachment'
 
 import { useMoneyDisplay } from "@/store/amountPrivacy";
 import {CopyValue} from "@/components/ui/Experience"
@@ -156,6 +157,12 @@ export default function LoanDetails() {
             }`}>
               {loan.status}
             </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <AttachmentLink value={loan.client_photo_url} label="Client photo" />
+            <AttachmentLink value={loan.co_applicant_photo_url} label="Co-applicant photo" />
+            <AttachmentLink value={loan.property_photo_url} label="Property proof" />
+            <AttachmentLink value={loan.disbursement_photo_url} label="Disbursement proof" />
           </div>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
             Cycle {loan.cycle_number} • Permanent Client ID: {loan.customers?.client_id}

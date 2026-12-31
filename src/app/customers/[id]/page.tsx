@@ -1,4 +1,5 @@
 "use client";
+import { AttachmentLink } from '@/components/ui/Attachment'
 
 import { useMoneyDisplay } from "@/store/amountPrivacy";
 import {CopyValue} from "@/components/ui/Experience"
@@ -102,11 +103,8 @@ export default function CustomerDetails() {
                       {customer.secondary_id_type || 'Secondary ID'}: {customer.secondary_id_number}
                     </span>
                   )}
-                  {customer.kyc_doc_url && (
-                    <a href={customer.kyc_doc_url} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline block text-[11px] mt-0.5 font-medium">
-                      📄 View Document Link ↗
-                    </a>
-                  )}
+                  <AttachmentLink value={customer.photo_url} label="Customer photo" />
+                  <AttachmentLink value={customer.kyc_doc_url} label="View KYC document" />
                 </div>
               </div>
 

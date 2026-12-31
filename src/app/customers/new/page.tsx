@@ -1,7 +1,9 @@
 "use client";
+import { AttachmentField } from '@/components/ui/Attachment'
+import { type Attachment, withAttachments } from '@/lib/attachments'
 
 import { clearChanges, useWrite } from "@/components/ui/Feedback";
-import { Portrait } from "@/components/ui/Portrait";
+
 import { useState, useEffect } from 'react'
 import { Steps } from '@/components/ui/Steps'
 import Link from 'next/link'
@@ -79,8 +81,8 @@ export default function CustomerForm() {
   const [gpsLocation, setGpsLocation] = useState('')
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsError, setGpsError] = useState('')
-  const [customerPhotoUrl, setCustomerPhotoUrl] = useState('')
-  const [kycDocUrl, setKycDocUrl] = useState('')
+  const [customerPhotoUrl, setCustomerPhotoUrl] = useState<Attachment>('')
+  const [kycDocUrl, setKycDocUrl] = useState<Attachment>('')
 
   // Fetch sequential Client ID on mount
   useEffect(() => {
@@ -216,40 +218,38 @@ export default function CustomerForm() {
         }
       }
 
-      // Client photo & KYC document links (URL inputs directly to prevent database/storage bloat)
-      const photoPath = customerPhotoUrl.trim() || null
-      const docPath = kycDocUrl.trim() || null
+      return withAttachments({ customerPhotoUrl, kycDocUrl }, async refs => {
+        const { data: result, error } = await supabase
+          .from('customers')
+          .insert({
+            client_id: clientId,
+            full_name: data.fullName,
+            mobile_number: cleanClientMobile,
+            dob: data.dob || null,
+            gender: data.gender,
+            address: data.address,
+            kyc_doc_type: 'Aadhaar (UID)',
+            kyc_doc_number: cleanUid,
+            secondary_id_type: data.secondaryIdNumber.trim() ? data.secondaryIdType : null,
+            secondary_id_number: data.secondaryIdNumber.trim() || null,
+            nominee_name: data.nomineeName || null,
+            nominee_relationship: data.nomineeRelationship || null,
+            nominee_dob: data.nomineeDob || null,
+            nominee_mobile: cleanNomineeMobile || null,
+            nominee_uid: cleanNomineeUid || null,
+            nominee_address: data.nomineeAddress || null,
+            center_id: null,
+            photo_url: refs.customerPhotoUrl,
+            kyc_doc_url: refs.kycDocUrl,
+            gps_location: gpsLocation || null,
+            status: 'Active'
+          })
+          .select()
+          .single()
 
-      const { data: result, error } = await supabase
-        .from('customers')
-        .insert({
-          client_id: clientId,
-          full_name: data.fullName,
-          mobile_number: cleanClientMobile,
-          dob: data.dob || null,
-          gender: data.gender,
-          address: data.address,
-          kyc_doc_type: 'Aadhaar (UID)',
-          kyc_doc_number: cleanUid,
-          secondary_id_type: data.secondaryIdNumber.trim() ? data.secondaryIdType : null,
-          secondary_id_number: data.secondaryIdNumber.trim() || null,
-          nominee_name: data.nomineeName || null,
-          nominee_relationship: data.nomineeRelationship || null,
-          nominee_dob: data.nomineeDob || null,
-          nominee_mobile: cleanNomineeMobile || null,
-          nominee_uid: cleanNomineeUid || null,
-          nominee_address: data.nomineeAddress || null,
-          center_id: null,
-          photo_url: photoPath,
-          kyc_doc_url: docPath,
-          gps_location: gpsLocation || null,
-          status: 'Active'
-        })
-        .select()
-        .single()
-        
-      if (error) throw error
-      return result
+        if (error) throw error
+        return result
+      })
     },
     onSuccess: () => {
       clearChanges();
@@ -315,12 +315,11 @@ export default function CustomerForm() {
           {field("kycDocNumber","Customer Aadhaar")}{field("nomineeUid","Nominee Aadhaar")}
           {select("secondaryIdType","Secondary ID type",SECONDARY_ID_OPTIONS)}{field("secondaryIdNumber","Secondary ID number","text",true)}
         </div>
-        <h3>Supporting links</h3><div className="field-pair">
-          <label>Customer photo (optional)<input type="url" placeholder="https://" value={customerPhotoUrl} onChange={e=>setCustomerPhotoUrl(e.target.value)}/></label>
-          <label>KYC document (optional)<input type="url" placeholder="https://" value={kycDocUrl} onChange={e=>setKycDocUrl(e.target.value)}/></label>
+        <h3>Supporting files</h3><div className="field-pair">
+          <AttachmentField label="Customer photo (optional)" value={customerPhotoUrl} onChange={setCustomerPhotoUrl} />
+          <AttachmentField label="KYC document (optional)" value={kycDocUrl} onChange={setKycDocUrl} documents />
         </div>
-        {customerPhotoUrl && <Portrait size={64} person={{full_name:d.fullName,photo_url:customerPhotoUrl}}/>}
-      </>,review:{"Customer Aadhaar":mask(d.kycDocNumber),"Nominee Aadhaar":mask(d.nomineeUid),"Secondary ID":d.secondaryIdNumber?d.secondaryIdType+" · "+mask(d.secondaryIdNumber):"","Customer photo":customerPhotoUrl?"Linked":"","KYC document":kycDocUrl?"Linked":""}},
+      </>,review:{"Customer Aadhaar":mask(d.kycDocNumber),"Nominee Aadhaar":mask(d.nomineeUid),"Secondary ID":d.secondaryIdNumber?d.secondaryIdType+" · "+mask(d.secondaryIdNumber):"","Customer photo":customerPhotoUrl?"Attached":"","KYC document":kycDocUrl?"Attached":""}},
       {name:"Address",body:<>
         <label>Residential address<textarea name="address" required rows={3} value={d.address} onChange={handleChange} placeholder="Street, area, city and PIN code"/></label>
         <label>Nominee address (optional)<textarea name="nomineeAddress" rows={2} value={d.nomineeAddress} onChange={handleChange} placeholder="Leave blank if the same as the customer"/></label>

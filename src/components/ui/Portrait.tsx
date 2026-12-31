@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useLayoutEffect, useRef } from "react";
+import { isPrivate, resolveAttachment } from "@/lib/attachments";
+import { useEffect, useState, useLayoutEffect, useRef } from "react";
 
 type Person = { full_name?: string | null; photo_url?: string | null };
 
@@ -58,7 +59,17 @@ export function Portrait({
   }, [size, person]);
   const [loaded, setLoaded] = useState("");
   const [failed, setFailed] = useState("");
-  const url = person?.photo_url?.trim() || "";
+  const source = person?.photo_url?.trim() || "";
+  const [resolved, setResolved] = useState({ source: "", url: "" });
+  useEffect(() => {
+    if (!isPrivate(source)) return;
+    let active = true;
+    resolveAttachment(source).then(url => {
+      if (active) setResolved({ source, url });
+    }).catch(() => { /* Keep initials when access is unavailable. */ });
+    return () => { active = false; };
+  }, [source]);
+  const url = isPrivate(source) ? (resolved.source === source ? resolved.url : "") : source;
   const initials =
     person?.full_name
       ?.trim()
@@ -87,7 +98,7 @@ export function Portrait({
           alt=""
           width={size}
           height={size}
-          loading="lazy"
+          loading={isPrivate(source) ? "eager" : "lazy"}
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(url)}
